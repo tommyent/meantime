@@ -460,20 +460,20 @@ Task { @MainActor in
         print("PASS: connect sends the token to the typed address only, rejects malformed or refused tokens, and requires a fresh Pull")
 
         reset(); model.live.serviceId = 5
-        var pushedDraft = a; pushedDraft.note = "Pushed earlier"
+        var pushedDraft = a; pushedDraft.note = "Pushed earlier"; pushedDraft.serviceId = 5
         model.lastPushed = pushedDraft
         model.pushLog = [PushRecord(at: Date(), seconds: 600, clientId: 1, projectId: 10, serviceId: 5, note: "Pushed earlier")]
         try await model.connect(server: "books.example.com", token: "fbos_check")
         precondition(model.timers.map(\.projectId) == [10, 11] && model.live.serviceId == 5 && model.pullError == nil,
                      "Reconnecting to the same Freshbos keeps the picks")
-        precondition(model.lastPushed?.projectId == 10 && model.pushLog[0].projectId == 10)
+        precondition(model.lastPushed?.projectId == 10 && model.lastPushed?.serviceId == 5 && model.pushLog[0].projectId == 10)
         model.removeTimer(model.timers[1])
         RegressionNetwork.configure()
         try await model.connect(server: "https://other.example.com", token: "fbos_other")
         model.undo()
         precondition(model.timers.allSatisfy { $0.clientId == nil && $0.projectId == nil && $0.serviceId == nil },
                      "Another Freshbos reuses the same IDs for other records: picks must go, Undo's copy included")
-        precondition(model.lastPushed?.projectId == nil && model.lastPushed?.clientId == nil &&
+        precondition(model.lastPushed?.projectId == nil && model.lastPushed?.clientId == nil && model.lastPushed?.serviceId == nil &&
                      model.pushLog.allSatisfy { $0.clientId == nil && $0.projectId == nil && $0.serviceId == nil })
         precondition(model.lastPushed?.note == "Pushed earlier" && model.lastPushed?.accumulated == 600 &&
                      model.pushLog.count == 1 && model.pushLog[0].seconds == 600 && model.pushLog[0].note == "Pushed earlier",
