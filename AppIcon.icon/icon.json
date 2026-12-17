@@ -1,24 +1,157 @@
 {
-  "fill": {
-    "automatic-gradient": "extended-srgb:0.09020,0.22353,0.93725,1.00000"
-  },
-  "groups": [
+  "fill-specializations": [
     {
-      "layers": [
-        { "image-name": "Dial.svg", "name": "Ivory dial", "glass": true }
-      ],
-      "shadow": { "kind": "layer-color", "opacity": 0.35 },
-      "specular": true,
-      "translucency": { "enabled": true, "value": 0.12 }
+      "value": {
+        "solid": "extended-srgb:0.91800,0.89400,0.84300,1.00000"
+      }
     },
     {
-      "layers": [
-        { "image-name": "Hand.svg", "name": "Coral hand", "glass": true }
-      ],
-      "shadow": { "kind": "layer-color", "opacity": 0.35 },
-      "specular": true,
-      "translucency": { "enabled": true, "value": 0.12 }
+      "appearance": "dark",
+      "value": {
+        "solid": "extended-srgb:0.23500,0.22000,0.20000,1.00000"
+      }
     }
   ],
-  "supported-platforms": { "squares": ["macOS"] }
+  "groups": [
+    {
+      "name": "Paper tile",
+      "layers": [
+        {
+          "name": "Tile with a round cut",
+          "image-name": "tile.svg",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.91800,0.89400,0.84300,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.23500,0.22000,0.20000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.9
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Cut papers",
+      "layers": [
+        {
+          "name": "Rust",
+          "image-name": "rust.svg",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.78000,0.42000,0.14000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.80000,0.52000,0.28000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Slate sliver",
+          "image-name": "sliver.svg",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.44000,0.58000,0.60000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.55000,0.66000,0.68000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Slate",
+          "image-name": "slate.svg",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.36000,0.50000,0.52000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.47000,0.58000,0.60000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Sand paper",
+      "layers": [
+        {
+          "name": "Sand",
+          "image-name": "sand.svg",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.78000,0.67000,0.50000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.74000,0.63000,0.46000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
 }

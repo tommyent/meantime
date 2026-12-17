@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="96" alt="Meantime's icon: a pie of slate, sand and rust set into a cream paper tile">
+
 # Meantime
 
 A menu bar timer for macOS that logs billable time to [Freshbos](https://github.com/wesbos/freshbos).
