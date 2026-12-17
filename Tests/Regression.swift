@@ -112,7 +112,7 @@ Task { @MainActor in
         try await checkFieldNeverReselects()
         try await checkPushShortcut()
         try await checkAuditFindings()
-        // Exercise the real menu bar item: any click opens its menu; Start/Pause lives there.
+        // Exercise the real menu bar item: left click opens the attached panel; right/Control-click opens the menu.
         _ = NSApplication.shared
         let delegate = AppDelegate()
         AppDelegate.shared = delegate
@@ -121,8 +121,12 @@ Task { @MainActor in
         menuModel.idleMinutes = 0
         menuModel.catalog.projects = [FBProject(id: 1, title: "Website")]
         let readout = delegate.statusItem.button!
-        let menu = delegate.statusItem.menu!
-        precondition(readout.action == nil && menu.delegate === delegate, "Clicking the item must open the menu, not toggle")
+        let menu = delegate.statusMenu!
+        precondition(delegate.statusItem.menu == nil, "statusItem.menu must stay nil so left clicks open the panel")
+        precondition(readout.target === delegate && readout.action != nil && menu.delegate === delegate,
+                     "Left click must route to the status item action; right click uses statusMenu with delegate")
+        precondition(delegate.popover.behavior == .applicationDefined && delegate.popover.delegate === delegate,
+                     "Panel popover must be configured with delegate")
         precondition(readout.cell?.isAccessibilityElement() == true && readout.cell?.accessibilityRole() == .button)
         // What AppKit does on open, then the Start/Pause item.
         @MainActor func toggleItem() -> NSMenuItem {
@@ -195,9 +199,11 @@ Task { @MainActor in
         titleObservation.invalidate(); imageObservation.invalidate()
         menuModel.pause()
         print("PASS: unchanged menu bar values cause no text/icon writes; project, tooltip, and minute changes still refresh")
+        delegate.menuDidClose(menu)
+        precondition(delegate.statusItem.menu == nil, "Closing the right-click menu must leave statusItem.menu nil")
         NSStatusBar.system.removeStatusItem(delegate.statusItem)
         AppDelegate.shared = nil
-        print("PASS: menu bar click opens the menu; its Start/Pause starts/pauses empty and banked timers, persists time, and respects submission guards")
+        print("PASS: status item routes left click to panel and right/Control-click to menu; menu Start/Pause starts/pauses empty and banked timers, persists time, and respects submission guards")
 
         var a = TimerDraft(); a.clientId = 1; a.projectId = 10; a.accumulated = 600
         var b = TimerDraft(); b.clientId = 1; b.projectId = 11; b.accumulated = 1200

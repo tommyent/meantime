@@ -419,4 +419,44 @@ func checkPushShortcut() async throws {
     window.contentView = nil
     window.close()
     print("PASS: ⌘↩ pushes once from the window; Return, Shift-Return and Enter without ⌘ never push")
+
+    // Panel presentation: offscreen layout and ⌘↩ push work identically without a window toolbar.
+    var panelPushable = TimerDraft(); panelPushable.clientId = 1; panelPushable.projectId = 10; panelPushable.accumulated = 900
+    model.timers = [panelPushable]; model.currentId = panelPushable.id; model.now = Date(); model.syncEditFromLive()
+    precondition(model.canPush() == nil, "panel fixture must be pushable")
+    let panelHost = NSHostingView(
+        rootView: MainView(
+            presentation: .panel(onOpenWindow: {}, onOpenSettings: {}, onClose: {})
+        ).environmentObject(model)
+    )
+    panelHost.frame = NSRect(x: 0, y: 0, width: 480, height: 560)
+    let panelWindow = NSWindow(contentRect: panelHost.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    panelWindow.isReleasedWhenClosed = false
+    panelWindow.contentView = panelHost
+    for _ in 0..<3 {
+        panelHost.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 100_000_000)
+    }
+    @MainActor func panelKey(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                         windowNumber: panelWindow.windowNumber, context: nil, characters: characters,
+                         charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!
+    }
+    RegressionNetwork.configure()
+    for flags: NSEvent.ModifierFlags in [[], .shift, .option, .control] {
+        for event in [panelKey("\r", 36, flags), panelKey("\u{3}", 76, flags)] {
+            _ = panelWindow.performKeyEquivalent(with: event)
+            panelWindow.sendEvent(event)
+        }
+    }
+    try await Task.sleep(nanoseconds: 300_000_000)
+    precondition(!RegressionNetwork.paths.contains { $0 == "/api/resources/timeEntries" } && !model.pushing,
+                 "Return without ⌘ must not push from the panel")
+    precondition(panelWindow.performKeyEquivalent(with: panelKey("\r", 36, .command)), "⌘↩ must reach Push in the panel")
+    while model.pushing || RegressionNetwork.paths.isEmpty { try await Task.sleep(nanoseconds: 50_000_000) }
+    precondition(RegressionNetwork.paths.filter { $0 == "/api/resources/timeEntries" }.count == 1 && model.pushError == nil,
+                 "⌘↩ pushes exactly once from the panel")
+    panelWindow.contentView = nil
+    panelWindow.close()
+    print("PASS: panel MainView renders offscreen at 480×560 and ⌘↩ pushes once; plain Return never pushes")
 }

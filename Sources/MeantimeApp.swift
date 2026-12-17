@@ -1,11 +1,44 @@
 import AppKit
 import SwiftUI
 
+enum StatusItemClickAction: Equatable {
+    case togglePanel
+    case showMenu
+}
+
+/// Left click toggles the attached panel; right click and Control-click open the classic menu.
+func statusItemClickAction(eventType: NSEvent.EventType?, modifierFlags: NSEvent.ModifierFlags) -> StatusItemClickAction {
+    guard let eventType else { return .togglePanel }
+    if eventType == .rightMouseDown || eventType == .rightMouseUp {
+        return .showMenu
+    }
+    if (eventType == .leftMouseDown || eventType == .leftMouseUp) && modifierFlags.contains(.control) {
+        return .showMenu
+    }
+    return .togglePanel
+}
+
+final class MenuBarPopover: NSPopover {
+    var onCancel: (() -> Void)?
+
+    override func cancelOperation(_ sender: Any?) {
+        if let onCancel {
+            onCancel()
+        } else {
+            performClose(sender)
+        }
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var shared: AppDelegate?
     private(set) var statusItem: NSStatusItem!
+    private(set) var statusMenu: NSMenu!
+    private(set) var popover: NSPopover!
     private var window: NSWindow?
     private let hotKey = HotKey()
+    private var globalMouseMonitor: Any?
+    private var localMouseMonitor: Any?
     @MainActor
     private var model: AppModel { AppModel.shared }
 
@@ -29,15 +62,137 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     func installStatusItems() {
-        // One item: play/pause glyph + clock. Any click opens the menu (Start/Pause lives
-        // there); the window is reached via the hotkey or the menu.
+        // One item: play/pause glyph + clock. Left click opens the timer panel attached under the
+        // clock; right click and Control-click open the menu.
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.autosaveName = "MeantimeReadout"
-        statusItem.button?.imagePosition = .imageLeading
+        if let button = statusItem.button {
+            button.imagePosition = .imageLeading
+            button.target = self
+            button.action = #selector(statusItemClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+
         let menu = NSMenu()
         menu.delegate = self
-        statusItem.menu = menu
+        statusMenu = menu
+
+        let pop = MenuBarPopover()
+        pop.behavior = .applicationDefined
+        pop.animates = true
+        pop.contentSize = NSSize(width: 480, height: 560)
+        pop.delegate = self
+        pop.onCancel = { [weak self] in
+            Task { @MainActor in self?.closePanel() }
+        }
+        popover = pop
+
         refreshStatus()
+    }
+
+    @MainActor @objc private func statusItemClicked(_ sender: Any?) {
+        let event = NSApp.currentEvent
+        switch statusItemClickAction(eventType: event?.type, modifierFlags: event?.modifierFlags ?? []) {
+        case .togglePanel:
+            togglePanel()
+        case .showMenu:
+            showStatusMenu()
+        }
+    }
+
+    // MARK: Panel
+
+    @MainActor
+    func togglePanel() {
+        if popover?.isShown == true {
+            closePanel()
+        } else {
+            showPanel()
+        }
+    }
+
+    @MainActor
+    func showPanel() {
+        guard let button = statusItem?.button, button.window != nil else { return }
+        let panelView = MainView(
+            presentation: .panel(
+                onOpenWindow: { [weak self] in self?.presentWindow() },
+                onOpenSettings: { [weak self] in self?.presentWindow(openSettings: true) },
+                onClose: { [weak self] in self?.closePanel() }
+            )
+        ).environmentObject(model)
+        let hosting = NSHostingController(rootView: panelView)
+        hosting.sizingOptions = []
+        popover.contentViewController = hosting
+        popover.contentSize = NSSize(width: 480, height: 560)
+
+        // Show the popover on the current Space first so activating doesn't drag the user to an
+        // already-open full window on another Space, while staying .accessory (no Dock icon).
+        let preferredEdge: NSRectEdge = button.isFlipped ? .maxY : .minY
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: preferredEdge)
+        NSApp.activate()
+        if let popWindow = hosting.view.window {
+            popWindow.makeKey()
+            // Keep the clock digits and client search unfocused until the user clicks into them.
+            popWindow.makeFirstResponder(hosting.view)
+        }
+        installPanelDismissObservers()
+    }
+
+    @MainActor
+    func closePanel() {
+        removePanelDismissObservers()
+        guard popover?.isShown == true else { return }
+        if let popWindow = popover.contentViewController?.view.window,
+           let sheet = popWindow.attachedSheet {
+            popWindow.endSheet(sheet, returnCode: .cancel)
+        }
+        popover.close()
+    }
+
+    @MainActor
+    private func showStatusMenu() {
+        closePanel()
+        guard let button = statusItem?.button else { return }
+        statusItem.menu = statusMenu
+        button.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    @MainActor
+    func applicationDidResignActive(_ notification: Notification) {
+        closePanel()
+    }
+
+    @MainActor
+    private func installPanelDismissObservers() {
+        removePanelDismissObservers()
+        globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            Task { @MainActor in self?.closePanel() }
+        }
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] event in
+            if let self, let mainWindow = self.window,
+               event.window === mainWindow || event.window?.sheetParent === mainWindow {
+                self.closePanel()
+            }
+            return event
+        }
+    }
+
+    @MainActor
+    private func removePanelDismissObservers() {
+        if let monitor = globalMouseMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalMouseMonitor = nil
+        }
+        if let monitor = localMouseMonitor {
+            NSEvent.removeMonitor(monitor)
+            localMouseMonitor = nil
+        }
     }
 
     @MainActor
@@ -89,7 +244,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Window
 
     @MainActor
-    func presentWindow(stealFocus: Bool = true) {
+    func presentWindow(stealFocus: Bool = true, openSettings: Bool = false) {
+        closePanel()
         if stealFocus {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
@@ -109,6 +265,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window?.makeKeyAndOrderFront(nil)
         } else {
             window?.orderFrontRegardless()
+        }
+        if openSettings {
+            // Defer one turn so a freshly created window is onscreen before .sheet flips false → true.
+            Task { @MainActor in
+                NotificationCenter.default.post(name: .meantimeOpenSettings, object: nil)
+            }
         }
     }
 
@@ -199,6 +361,21 @@ extension AppDelegate: NSMenuDelegate {
         menu.addItem(openItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Meantime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    @MainActor func menuDidClose(_ menu: NSMenu) {
+        if statusItem?.menu === menu {
+            statusItem.menu = nil
+        }
+    }
+}
+
+extension AppDelegate: NSPopoverDelegate {
+    @MainActor func popoverDidClose(_ notification: Notification) {
+        removePanelDismissObservers()
+        if !popover.isShown {
+            popover.contentViewController = nil
+        }
     }
 }
 
