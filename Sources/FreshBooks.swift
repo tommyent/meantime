@@ -63,7 +63,7 @@ struct Identity {
 
 actor FreshBooks {
     static let shared = FreshBooks()
-    static let redirectURI = "https://127.0.0.1:8743/oauth"
+    static let redirectURI = "https://127.0.0.1:8744/oauth"
     static let scopes = "user:profile:read user:clients:read user:projects:read user:billable_items:read user:time_entries:read user:time_entries:write"
     private var refreshTask: Task<Void, Error>?
 

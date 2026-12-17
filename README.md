@@ -12,6 +12,8 @@ macOS 26 or later.
 
 ## Build
 
+Building needs Xcode 26 or later (the full Xcode, not only the Command Line Tools).
+
 ```sh
 ./build.sh
 ```
@@ -20,7 +22,7 @@ This runs the app's self-checks and regression tests, then builds `build/Meantim
 
 ## Connect FreshBooks
 
-1. In FreshBooks, create a developer app and set its Redirect URI to exactly `https://127.0.0.1:8743/oauth`.
+1. In FreshBooks, create a developer app and set its Redirect URI to exactly `https://127.0.0.1:8744/oauth`.
 2. In Meantime's Settings, enter the app's Client ID and Client Secret, then choose **Sign in with FreshBooks**.
 3. Approve Meantime in the browser. When the browser lands on the redirect address, change `https` to `http` in the address bar and press Return, or paste the whole redirect URL into Settings and choose **Finish with pasted URL**.
 4. Meantime then loads your clients and projects. **Pull from FreshBooks** refreshes them later.

@@ -4,13 +4,13 @@ import Network
 /// FreshBooks redirects to HTTPS; the user switches to HTTP or pastes the redirect URL.
 @MainActor
 final class LoopbackOAuth {
-    static let port: NWEndpoint.Port = 8743
+    static let port: NWEndpoint.Port = 8744
     var onCode: ((String) -> Void)?
     private var listener: NWListener?
     private var expectedState: String?
     var boundPort: NWEndpoint.Port? { listener?.port }
 
-    func start(state: String, port: NWEndpoint.Port = 8743) async throws {
+    func start(state: String, port: NWEndpoint.Port = 8744) async throws {
         stop()
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)

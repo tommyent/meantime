@@ -476,15 +476,15 @@ Task { @MainActor in
         callback.onCode = { receivedCodes.append($0) }
         try await callback.start(state: "callback-state", port: .any)
         let port = callback.boundPort!.rawValue
-        precondition(callback.pastedCode(from: "https://127.0.0.1:8743/oauth?code=manual&state=callback-state") == "manual")
-        precondition(callback.pastedCode(from: "https://127.0.0.1:8743/oauth?code=manual&state=wrong") == nil)
+        precondition(callback.pastedCode(from: "https://127.0.0.1:8744/oauth?code=manual&state=callback-state") == "manual")
+        precondition(callback.pastedCode(from: "https://127.0.0.1:8744/oauth?code=manual&state=wrong") == nil)
         let local = URLSession(configuration: .ephemeral)
         let (_, badResponse) = try await local.data(from: URL(string: "http://127.0.0.1:\(port)/oauth?code=bad&state=wrong")!)
         precondition((badResponse as? HTTPURLResponse)?.statusCode == 400 && receivedCodes.isEmpty)
         let (body, goodResponse) = try await local.data(from: URL(string: "http://127.0.0.1:\(port)/oauth?code=accepted&state=callback-state")!)
         precondition((goodResponse as? HTTPURLResponse)?.statusCode == 200 && receivedCodes == ["accepted"])
         precondition(String(decoding: body, as: UTF8.self).contains("Authorization received"))
-        precondition(callback.boundPort == nil && callback.pastedCode(from: "https://127.0.0.1:8743/oauth?code=replay&state=callback-state") == nil)
+        precondition(callback.boundPort == nil && callback.pastedCode(from: "https://127.0.0.1:8744/oauth?code=replay&state=callback-state") == nil)
         local.invalidateAndCancel()
         print("PASS: real loopback HTTP rejects bad state, accepts one callback, and sends its full response")
 
