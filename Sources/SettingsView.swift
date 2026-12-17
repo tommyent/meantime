@@ -17,7 +17,7 @@ struct SettingsView: View {
 
     /// The tallest the scrolling part gets: the screen's usable height less room for the parent window's title bar
     /// and the footer, so Done stays on a short screen.
-    private var maxFormHeight: CGFloat { (NSScreen.main?.visibleFrame.height ?? 800) - 180 }
+    private var maxFormHeight: CGFloat { max(200, (NSScreen.main?.visibleFrame.height ?? 800) - 180) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
