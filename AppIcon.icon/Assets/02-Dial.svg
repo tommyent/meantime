@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="299" y1="111" x2="452" y2="559">
+      <stop offset="0" stop-color="#627676"/>
+      <stop offset=".36" stop-color="#6b7f80"/>
+      <stop offset="1" stop-color="#697c7d"/>
+    </linearGradient>
+    <linearGradient id="sand" gradientUnits="userSpaceOnUse" x1="101" y1="526" x2="438" y2="612">
+      <stop offset="0" stop-color="#c8ab7c"/>
+      <stop offset=".53" stop-color="#d3b88e"/>
+      <stop offset="1" stop-color="#d0b487"/>
+    </linearGradient>
+    <linearGradient id="amber" gradientUnits="userSpaceOnUse" x1="680" y1="271" x2="492" y2="933">
+      <stop offset="0" stop-color="#b9702f"/>
+      <stop offset=".4" stop-color="#be7532"/>
+      <stop offset=".81" stop-color="#bb6f2f"/>
+      <stop offset="1" stop-color="#ae6429"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="725" y1="315" x2="749" y2="341">
+      <stop offset="0" stop-color="#132624"/>
+      <stop offset=".2" stop-color="#233937"/>
+      <stop offset=".61" stop-color="#3c524f"/>
+      <stop offset="1" stop-color="#516360"/>
+    </linearGradient>
+    <linearGradient id="chamfer" gradientUnits="userSpaceOnUse" x1="237" y1="205" x2="771" y2="821">
+      <stop offset="0" stop-color="#fffdf1"/>
+      <stop offset=".45" stop-color="#f9efdc"/>
+      <stop offset=".83" stop-color="#fffbf0"/>
+      <stop offset="1" stop-color="#fff6df"/>
+    </linearGradient>
+    <linearGradient id="bevel" gradientUnits="userSpaceOnUse" x1="283" y1="205" x2="731" y2="818">
+      <stop offset="0" stop-color="#433925"/>
+      <stop offset=".22" stop-color="#9a8c72"/>
+      <stop offset=".62" stop-color="#d5c8b3"/>
+      <stop offset="1" stop-color="#e6d8bc"/>
+    </linearGradient>
+    <radialGradient id="inset" gradientUnits="userSpaceOnUse" cx="529" cy="532" r="432">
+      <stop offset="0" stop-color="#0d1914" stop-opacity="0"/>
+      <stop offset=".84" stop-color="#0d1914" stop-opacity="0"/>
+      <stop offset=".86" stop-color="#0d1914" stop-opacity=".014"/>
+      <stop offset=".88" stop-color="#0d1914" stop-opacity=".047"/>
+      <stop offset=".90" stop-color="#0b1712" stop-opacity=".115"/>
+      <stop offset=".92" stop-color="#08150f" stop-opacity=".26"/>
+      <stop offset=".935" stop-color="#07110d" stop-opacity=".47"/>
+      <stop offset=".951" stop-color="#050f0b" stop-opacity=".77"/>
+      <stop offset="1" stop-color="#050f0b" stop-opacity=".84"/>
+    </radialGradient>
+    <radialGradient id="lining" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="401">
+      <stop offset="0" stop-color="#22180c" stop-opacity="0"/>
+      <stop offset=".976" stop-color="#22180c" stop-opacity="0"/>
+      <stop offset=".99" stop-color="#22180c" stop-opacity=".019"/>
+      <stop offset=".997" stop-color="#22180c" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#22180c" stop-opacity=".27"/>
+    </radialGradient>
+  </defs>
+  <g id="recessed-dial">
+    <circle cx="512" cy="512" r="406" fill="url(#chamfer)"/>
+    <circle cx="512" cy="512" r="402.4" fill="url(#bevel)"/>
+    <circle cx="512" cy="512" r="401" fill="url(#sky)"/>
+    <path id="sand-sector" fill="url(#sand)" d="M496 528 L179.95 736.82 A401 401 0 0 1 111.32 528.02 Z"/>
+    <path id="teal-fold" fill="url(#fold)" d="M496 528 L808.31 241.81 A401 401 0 0 1 835.38 274.88 Z"/>
+    <path id="ochre-sector" fill="url(#amber)" d="M496 528 L833.64 272.52 A401 401 0 1 1 178.5 734.67 Z"/>
+    <path fill="#fff4cf" fill-opacity=".35" d="M111.32 528.02 H496 L111.4 530.4 Z"/>
+    <path fill="#fcd497" fill-opacity=".38" d="M178.5 734.67 L496 526.3 L833.64 272.52 L496 528 Z"/>
+    <path fill="#10211e" fill-opacity=".7" d="M808.31 241.81 L496 528 L809.67 243.31 Z"/>
+    <circle cx="512" cy="512" r="401" fill="url(#inset)"/>
+    <circle cx="512" cy="512" r="401" fill="url(#lining)"/>
+  </g>
+</svg>
