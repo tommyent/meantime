@@ -1,0 +1,21 @@
+.build/
+build/
+*.xcuserstate
+.DS_Store
+Secrets.plist
+AppIcon.iconset/
+
+# Local credentials and signing keys
+auth.json
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local account state and verification evidence
+state.json*
+catalog.json
+/audit/
+/games-v1/

@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Run the actual app model with isolated storage and URLProtocol responses.
+
+No credentials, application state, or real network requests are used. The temporary
+build is retained and printed for diagnosis. Run: python3 Tests/check.py
+"""
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import tempfile
+import sys
+
+repo = Path(__file__).resolve().parents[1]
+work = Path(tempfile.mkdtemp(prefix="stint-check-"))
+print(f"Isolated check: {work}", flush=True)
+shutil.copytree(repo / "Sources", work / "Sources")
+shutil.copy2(repo / "Package.swift", work / "Package.swift")
+shutil.copy2(repo / "Tests/Regression.swift", work / "Sources/main.swift")
+shutil.copy2(repo / "Tests/AuditRegression.swift", work / "Sources/AuditRegression.swift")
+
+def replace(file, old, new):
+    path = work / "Sources" / file
+    text = path.read_text()
+    assert old in text, f"Isolation hook changed: {file}"
+    path.write_text(text.replace(old, new))
+
+replace("TimeMath.swift",
+        "FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]",
+        f'URL(fileURLWithPath: "{work}/data")')
+replace("FreshBooks.swift", "URLSession.shared", "RegressionNetwork.session")
+replace("TimeMath.swift", "try FileManager.default.moveItem(at: stateURL, to: corrupt)",
+        'if ProcessInfo.processInfo.environment["STINT_FAIL_QUARANTINE"] == "1" { throw CocoaError(.fileWriteNoPermission) }\n'
+        '            try FileManager.default.moveItem(at: stateURL, to: corrupt)')
+replace("AppModel.swift", "SMAppService.mainApp", "RegressionLoginService.shared")
+replace("HotKey.swift", "RegisterEventHotKey(", "RegressionHotKey.register(")
+replace("HotKey.swift", "UnregisterEventHotKey(", "RegressionHotKey.unregister(")
+# Never consult the user's keychain, even if the fixture becomes unreadable.
+replace("Secrets.swift", 'let q: [String: Any] = [',
+        'if ProcessInfo.processInfo.environment["STINT_REGRESSION"] == "1" { return nil }\n        let q: [String: Any] = [')
+env = dict(os.environ, CLANG_MODULE_CACHE_PATH=str(work / "clang-cache"),
+           SWIFTPM_MODULECACHE_OVERRIDE=str(work / "swift-cache"), STINT_REGRESSION="1", NSUnbufferedIO="YES")
+subprocess.run(["swift", "build", "--package-path", str(work), "--disable-sandbox",
+                "--cache-path", str(work / "cache"), "--config-path", str(work / "config"),
+                "--security-path", str(work / "security"), "--manifest-cache", "local",
+                "-Xcc", f"-fmodules-cache-path={work}/clang-cache",
+                "-Xswiftc", "-module-cache-path", "-Xswiftc", str(work / "swift-cache")],
+               env=env, check=True)
+result = subprocess.run([str(work / ".build/debug/Stint")], env=env, check=True,
+                        stdout=subprocess.PIPE, text=True)
+print(result.stdout, end="", flush=True)
+assert "All regression checks passed" in result.stdout, "Regression app exited before completing checks"
+
+# Exercise the actual release verifier against both rejected and accepted Mach-O stamps.
+build = (repo / "build.sh").read_text()
+assert build.index('/Stint" --check') < build.index("python3 Tests/check.py") < build.index("codesign --force")
+verifier = build.split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+sdk = subprocess.check_output(["xcrun", "--show-sdk-version"], text=True).strip()
+probe = work / "sdk-probe"
+shutil.copy2(work / ".build/debug/Stint", probe)
+for minimum, stamp, accepted in [("26.0", "25.0", False), ("14.0", sdk, False), ("26.0", sdk, True)]:
+    subprocess.run(["xcrun", "vtool", "-set-build-version", "macos", minimum, stamp,
+                    "-replace", "-output", str(probe), str(probe)], check=True)
+    check = subprocess.run([sys.executable, "-c", verifier, str(probe), sdk], capture_output=True, text=True)
+    assert (check.returncode == 0) == accepted, check.stdout + check.stderr
+print("PASS: release build runs regression checks; its real SDK gate rejects an old SDK/minimum and accepts the installed SDK")

@@ -1,0 +1,209 @@
+import AppKit
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    static var shared: AppDelegate?
+    private(set) var statusItem: NSStatusItem!
+    private var window: NSWindow?
+    private let hotKey = HotKey()
+    @MainActor
+    private var model: AppModel { AppModel.shared }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Self.shared = self
+        installMainMenu()
+        installStatusItems()
+
+        Task { @MainActor in
+            refreshStatus()
+            do { try hotKey.register(keyCode: model.hotKeyCode, modifiers: model.hotKeyModifiers) }
+            catch { model.hotKeyError = error.localizedDescription }
+        }
+
+        hotKey.onPress = { [weak self] in
+            Task { @MainActor in
+                self?.model.toggle()
+            }
+        }
+    }
+
+    @MainActor
+    func installStatusItems() {
+        // One item: play/pause glyph + clock. Any click opens the menu (Start/Pause lives
+        // there); the window is reached via the hotkey or the menu.
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.autosaveName = "StintReadout"
+        statusItem.button?.imagePosition = .imageLeading
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+        refreshStatus()
+    }
+
+    @MainActor
+    func refreshStatus() {
+        guard let button = statusItem?.button else { return }
+        let menuTitle = model.menuTitle
+        let toolTip = model.statusToolTip
+        let state = model.live.isRunning ? "Timer running" : "Timer paused"
+        guard button.title != " " + menuTitle || button.toolTip != toolTip
+                || button.image?.accessibilityDescription != state else { return }
+        let title = NSMutableAttributedString(string: " " + menuTitle, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular),
+            .foregroundColor: NSColor.labelColor
+        ])
+        if model.live.isRunning {
+            title.addAttribute(.foregroundColor, value: NSColor.systemRed, range: NSRange(location: 0, length: title.length))
+        }
+        button.attributedTitle = title
+        button.image = NSImage(systemSymbolName: model.live.isRunning ? "pause.fill" : "play.fill", accessibilityDescription: state)
+        button.setAccessibilityLabel("\(state), \(menuTitle)")
+        button.toolTip = toolTip
+    }
+
+    // Finder / Spotlight / `open -a Stint` on the running process → show the window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        Task { @MainActor in presentWindow() }
+        return false
+    }
+
+    @MainActor
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard model.prepareToQuit() else {
+            presentWindow()
+            return .terminateCancel
+        }
+        return .terminateNow
+    }
+
+    @MainActor
+    func changeHotKey(keyCode: UInt32, modifiers: UInt32, label: String) throws {
+        try hotKey.register(keyCode: keyCode, modifiers: modifiers)
+        model.hotKeyCode = keyCode
+        model.hotKeyModifiers = modifiers
+        model.hotKeyLabel = label
+        model.hotKeyError = nil
+        model.persist()
+    }
+
+    // MARK: Window
+
+    @MainActor
+    func presentWindow(stealFocus: Bool = true) {
+        if stealFocus {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        if window == nil {
+            let hosting = NSHostingController(rootView: MainView().environmentObject(model))
+            hosting.sceneBridgingOptions = [.title, .toolbars] // title carries the "pushed today" subtitle
+            let w = NSWindow(contentViewController: hosting)
+            w.title = "Stint"
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            w.setContentSize(NSSize(width: 480, height: 560))
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            window = w
+        }
+        if stealFocus {
+            window?.makeKeyAndOrderFront(nil)
+        } else {
+            window?.orderFrontRegardless()
+        }
+    }
+
+    @objc private func openFromMenu() {
+        Task { @MainActor in presentWindow() }
+    }
+
+    @objc private func newTimerFromMenu() {
+        Task { @MainActor in model.newTimer() }
+    }
+
+    @objc private func nextTimerFromMenu() {
+        Task { @MainActor in model.switchToNext() }
+    }
+
+    @objc private func previousTimerFromMenu() {
+        Task { @MainActor in model.switchToPrevious() }
+    }
+
+    @MainActor @objc private func toggleFromMenu() {
+        model.toggle()
+    }
+
+    private func installMainMenu() {
+        let main = NSMenu()
+
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Stint", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Stint", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Quit Stint", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let appItem = NSMenuItem()
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let file = NSMenu(title: "File")
+        let newTimer = NSMenuItem(title: "New Timer", action: #selector(newTimerFromMenu), keyEquivalent: "n")
+        newTimer.target = self
+        file.addItem(newTimer)
+        let nextTimer = NSMenuItem(title: "Next Timer", action: #selector(nextTimerFromMenu), keyEquivalent: "]")
+        nextTimer.target = self
+        file.addItem(nextTimer)
+        let prevTimer = NSMenuItem(title: "Previous Timer", action: #selector(previousTimerFromMenu), keyEquivalent: "[")
+        prevTimer.target = self
+        file.addItem(prevTimer)
+        file.addItem(.separator())
+        file.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let fileItem = NSMenuItem()
+        fileItem.submenu = file
+        main.addItem(fileItem)
+
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editItem = NSMenuItem()
+        editItem.submenu = edit
+        main.addItem(editItem)
+
+        NSApp.mainMenu = main
+    }
+
+}
+
+extension AppDelegate: NSMenuDelegate {
+    // Rebuilt on every open so the info lines and Start/Pause are current.
+    // macOS 27 rarely shows status-item tooltips; the same info leads the menu.
+    @MainActor func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.autoenablesItems = false
+        let toggleItem = NSMenuItem(title: model.live.isRunning ? "Pause timer" : "Start timer", action: #selector(toggleFromMenu), keyEquivalent: "")
+        toggleItem.target = self
+        toggleItem.isEnabled = !model.pushing
+        menu.addItem(toggleItem)
+        menu.addItem(.separator())
+        for line in model.statusToolTip.split(separator: "\n") {
+            let info = NSMenuItem(title: String(line), action: nil, keyEquivalent: "")
+            info.isEnabled = false
+            menu.addItem(info)
+        }
+        menu.addItem(.separator())
+        let openItem = NSMenuItem(title: "Open Stint", action: #selector(openFromMenu), keyEquivalent: "")
+        openItem.target = self
+        menu.addItem(openItem)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Stint", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+}
+
+extension AppDelegate: NSWindowDelegate {
+    func windowWillClose(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+    }
+}

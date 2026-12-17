@@ -1,0 +1,24 @@
+{
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.09020,0.22353,0.93725,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        { "image-name": "Dial.svg", "name": "Ivory dial", "glass": true }
+      ],
+      "shadow": { "kind": "layer-color", "opacity": 0.35 },
+      "specular": true,
+      "translucency": { "enabled": true, "value": 0.12 }
+    },
+    {
+      "layers": [
+        { "image-name": "Hand.svg", "name": "Coral hand", "glass": true }
+      ],
+      "shadow": { "kind": "layer-color", "opacity": 0.35 },
+      "specular": true,
+      "translucency": { "enabled": true, "value": 0.12 }
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}

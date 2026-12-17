@@ -1,0 +1,179 @@
+import Foundation
+
+/// `Stint --check` — checks that run in debug and release for every non-trivial pure function.
+func runSelfCheck() {
+    let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    // Elapsed
+    var d = TimerDraft()
+    d.runningSince = now.addingTimeInterval(-120)
+    precondition(abs(d.elapsed(at: now) - 120) < 0.01, "elapsed while running")
+    d.accumulated = 60
+    d.runningSince = now.addingTimeInterval(-30)
+    precondition(abs(d.elapsed(at: now) - 90) < 0.01, "elapsed accumulated+running")
+    d.accumulated = 60
+    d.runningSince = now
+    precondition(d.elapsed(at: now.addingTimeInterval(-30)) == 60, "clock rollback cannot subtract time")
+
+    // Evaluating at the last input preserves earlier banked time, even before this run.
+    d.accumulated = 600
+    d.runningSince = now.addingTimeInterval(-600)
+    precondition(d.elapsed(at: now.addingTimeInterval(-300)) == 900)
+    precondition(d.elapsed(at: now.addingTimeInterval(-900)) == 600)
+
+    // Formatting / parts
+    precondition(formatHMS(90) == "0:01:30")
+    precondition(formatHMS(5025) == "1:23:45")
+    precondition(formatHM(5400) == "1:30")
+    precondition(elapsedParts(601) == (0, 10, 1))
+    precondition(durationFromParts(hours: 0, minutes: 10, seconds: 0) == 600, "10 in m is ten minutes")
+    precondition(durationFromParts(hours: 10, minutes: 0, seconds: 0) == 36_000)
+    precondition(durationFromParts(hours: 0, minutes: 60, seconds: 0) == nil)
+    precondition(durationFromParts(hours: 1000, minutes: 0, seconds: 1) == 3_600_001,
+                 "A long running timer must survive paused-clock synchronization")
+    precondition(durationFromParts(hours: -1, minutes: 0, seconds: 0) == nil)
+    precondition(durationFromParts(hours: Int.max, minutes: 0, seconds: 0) == nil)
+    precondition(timeUnitValue("1000", current: 1000, upperBound: 999) == 1000,
+                 "Programmatic clock values must not be clamped by the editor")
+    precondition(timeUnitValue("1000", current: 0, upperBound: 999) == 999,
+                 "Typing still respects the existing limit")
+    precondition(timeUnitValue("", current: 59, upperBound: 59) == 0)
+
+    // Rounding — nearest
+    precondition(roundForPush(0, incrementMinutes: 15, direction: .nearest) == 0)
+    precondition(roundForPush(60, incrementMinutes: 0, direction: .nearest) == 60)
+    precondition(roundForPush(60, incrementMinutes: 15, direction: .nearest) == 900, "1 min never bills as zero")
+    precondition(roundForPush(22 * 60, incrementMinutes: 15, direction: .nearest) == 900)
+    precondition(roundForPush(23 * 60, incrementMinutes: 15, direction: .nearest) == 1800)
+    precondition(roundForPush(8 * 60, incrementMinutes: 30, direction: .nearest) == 1800)
+    // Rounding — up
+    precondition(roundForPush(60, incrementMinutes: 15, direction: .up) == 900)
+    precondition(roundForPush(15 * 60, incrementMinutes: 15, direction: .up) == 900, "exact increment stays put")
+    precondition(roundForPush(16 * 60, incrementMinutes: 15, direction: .up) == 1800)
+    // Rounding — down
+    precondition(roundForPush(14 * 60, incrementMinutes: 15, direction: .down) == 0, "under one increment floors to zero")
+    precondition(roundForPush(16 * 60, incrementMinutes: 15, direction: .down) == 900)
+    precondition(roundForPush(44 * 60, incrementMinutes: 30, direction: .down) == 1800)
+    // FreshBooks' whole-minute normalization, including the zero-result boundary.
+    for (input, saved) in [(0, 0), (1, 0), (29, 0), (30, 60), (59, 60), (60, 60), (61, 60), (89, 60), (90, 120)] {
+        precondition(roundForPush(Double(input), incrementMinutes: 0, direction: .nearest) == Double(saved))
+    }
+    for increment in [15, 30] {
+        let seconds = Double(increment * 60)
+        precondition(roundForPush(seconds - 1, incrementMinutes: increment, direction: .down) == 0)
+        precondition(roundForPush(seconds, incrementMinutes: increment, direction: .up) == seconds)
+        precondition(roundForPush(seconds + 1, incrementMinutes: increment, direction: .up) == seconds * 2)
+        precondition(roundForPush(seconds * 1.5 - 1, incrementMinutes: increment, direction: .nearest) == seconds)
+        precondition(roundForPush(seconds * 1.5, incrementMinutes: increment, direction: .nearest) == seconds * 2)
+    }
+
+    // started_at day clipping
+    let cal = Calendar(identifier: .gregorian)
+    var comps = DateComponents(); comps.year = 2026; comps.month = 8; comps.day = 29; comps.hour = 15
+    let afternoon = cal.date(from: comps)!
+    precondition(cal.isDate(startedAt(entryDate: afternoon, duration: 3600, now: afternoon, calendar: cal), inSameDayAs: afternoon))
+    comps.hour = 0; comps.minute = 10
+    let early = cal.date(from: comps)!
+    let clipped = startedAt(entryDate: early, duration: 7200, now: early, calendar: cal)
+    precondition(cal.component(.hour, from: clipped) == 9, "would spill yesterday → 09:00")
+
+    // Today totals
+    let log = [
+        PushRecord(at: now, seconds: 900, clientId: 1, projectId: 10),
+        PushRecord(at: now.addingTimeInterval(-3600), seconds: 1800, clientId: 1, projectId: 10),
+        PushRecord(at: now.addingTimeInterval(-90_000), seconds: 3600, clientId: 1, projectId: 10),
+        PushRecord(at: now, seconds: 600, clientId: 2, projectId: 20),
+        PushRecord(at: now, seconds: 0, clientId: 1, projectId: 10, requested: 900, error: "network"), // failed: excluded
+    ]
+    let total = todayTotal(log, on: now)
+    precondition(total.seconds == 3300 && total.entries == 3, "today total skips other days")
+    precondition(todayTotal(log, on: now, clientId: 1, projectId: 10) == 2700, "per-project today total")
+    precondition(todayTotal(log, on: now, clientId: 3, projectId: 30) == 0)
+
+    // Error tidying
+    precondition(FBError.tidy(#"{"message":"boom"}"#) == "boom")
+    precondition(FBError.tidy(#"{"error":"invalid_client"}"#) == "invalid_client")
+    precondition(FBError.tidy(#"{"response":{"errors":[{"message":"bad entry"}]}}"#) == "bad entry")
+    precondition(FBError.tidy("plain text") == "plain text")
+
+    // Unified list: pruning drops blank rows but never the current one
+    var a = TimerDraft(); a.accumulated = 100
+    let blank = TimerDraft()
+    var c = TimerDraft(); c.clientId = 1; c.projectId = 10 // configured, zero clock
+    let pruned = timersPruningBlanks([a, blank, c], currentId: a.id, at: now)
+    precondition(pruned.map(\.id) == [a.id, c.id], "blank non-current row is pruned; order stable")
+    let keepCurrent = timersPruningBlanks([a, blank, c], currentId: blank.id, at: now)
+    precondition(keepCurrent.map(\.id) == [a.id, blank.id, c.id], "current row survives even when blank")
+
+    // Keep/undo eligibility — retention and toast must use the same rule
+    precondition(timerWorthKeeping(a, at: now), "banked time deserves a row")
+    precondition(timerWorthKeeping(c, at: now), "client+project setup deserves a row")
+    precondition(!timerWorthKeeping(TimerDraft(), at: now), "blank draft does not")
+    precondition(timerConfigured(c), "setup deserves undo")
+    var noted = TimerDraft(); noted.note = "call notes"
+    precondition(timerConfigured(noted), "notes alone deserve undo")
+    precondition(timerWorthKeeping(noted, at: now), "notes-only draft survives switch/new-timer")
+    var clientOnly = TimerDraft(); clientOnly.clientId = 7
+    precondition(timerWorthKeeping(clientOnly, at: now), "client-only draft survives")
+    var projectOnly = TimerDraft(); projectOnly.projectId = 9
+    precondition(timerWorthKeeping(projectOnly, at: now), "project-only draft survives")
+    precondition(!timerConfigured(TimerDraft()), "blank draft has nothing to undo")
+    var serviceOnly = TimerDraft(); serviceOnly.serviceId = 1
+    var nonbillable = TimerDraft(); nonbillable.billable = false
+    var backdated = TimerDraft(); backdated.entryDate = backdated.createdAt.addingTimeInterval(-86400)
+    for draft in [serviceOnly, nonbillable, backdated] {
+        precondition(timerConfigured(draft) && timerWorthKeeping(draft, at: now), "all setup fields deserve retention and Undo")
+    }
+    backdated.customEntryDate = false
+    precondition(!timerHasCustomDate(backdated), "a submitted timer's automatic date remains reusable")
+    // If a toast would claim "kept" (timerConfigured), retention must agree.
+    for d in [c, noted, clientOnly, projectOnly] where timerConfigured(d) {
+        precondition(timerWorthKeeping(d, at: now), "toast and retention agree")
+    }
+
+    // Window subtitle, every boundary count
+    precondition(todaySummary(seconds: 0, entries: 0) == "Nothing pushed today")
+    precondition(todaySummary(seconds: 7200, entries: 1) == "2:00 pushed today · 1 entry")
+    precondition(todaySummary(seconds: 5400, entries: 2) == "1:30 pushed today · 2 entries")
+
+    // Notes pill preview: first non-blank line, trailing blank lines not counted
+    for (note, first, lines) in [("", "", 0), ("  \n\t", "", 0), ("Email blast", "Email blast", 1),
+                                 ("\n  Second line  \nthird\n\n", "Second line", 3), ("a\r\nb", "a", 2)] {
+        let p = notesPreview(note)
+        precondition(p.firstLine == first && p.lines == lines, "notes preview of \(note.debugDescription)")
+    }
+
+    // Project suggestions: completions are unique, and only an exact completion selects a pair
+    let catalog = Catalog(clients: [FBClient(id: 1, organization: "Acme"), FBClient(id: 2, organization: "Globex")],
+                          projects: [FBProject(id: 10, title: "Site", clientId: 1), FBProject(id: 11, title: "Site", clientId: 1),
+                                     FBProject(id: 12, title: "Blog", clientId: 1), FBProject(id: 20, title: "Site", clientId: 2),
+                                     FBProject(id: 30, title: "Orphan", clientId: 9), FBProject(id: 31, title: "No client")])
+    let completions = projectCompletions(catalog)
+    precondition(completions.map(\.completion) == ["Acme › Site (#10)", "Acme › Site (#11)", "Acme › Blog", "Globex › Site"],
+                 "same-titled projects under one client get distinct completions; unknown clients are skipped")
+    precondition(Set(completions.map(\.completion)).count == completions.count)
+    for (text, pair) in [("Acme › Site (#10)", [1, 10]), ("Acme › Site (#11)", [1, 11]), ("Acme › Blog", [1, 12]),
+                         ("Globex › Site", [2, 20]), ("Acme › Site", nil), ("Acme", nil), ("", nil)] as [(String, [Int]?)] {
+        precondition(projectPair(forCompletion: text, in: catalog).map { [$0.clientId, $0.projectId] } == pair,
+                     "completion \(text.debugDescription)")
+    }
+
+    // Hotkey labels
+    precondition(HotKey.label(modifiers: HotKey.cmd | HotKey.option | HotKey.control, key: "t") == "⌃⌥⌘T")
+    precondition(HotKey.label(modifiers: HotKey.cmd | HotKey.shift, key: "p") == "⇧⌘P")
+    for (key, name) in [("\u{f700}", "↑"), ("\u{f701}", "↓"), ("\u{f702}", "←"), ("\u{f703}", "→"),
+                        ("\u{f704}", "F1"), ("\u{f70f}", "F12"), ("\u{f726}", "F35"), ("\t", "⇥"), (" ", "Space")] {
+        precondition(HotKey.label(modifiers: HotKey.control, key: key) == "⌃" + name)
+    }
+
+    // Callback state, route, method and duplicate parameters are trust boundaries.
+    precondition(LoopbackOAuth.parseCode(from: "GET /oauth?code=a%2Bb&state=check HTTP/1.1\r\n\r\n", state: "check") == "a+b")
+    for request in ["GET /oauth?code=a HTTP/1.1", "GET /oauth?code=a&state=wrong HTTP/1.1",
+                    "GET /wrong?code=a&state=check HTTP/1.1", "POST /oauth?code=a&state=check HTTP/1.1",
+                    "GET /oauth?code=a&code=b&state=check HTTP/1.1", "GET /oauth?code=a&state=check&state=check HTTP/1.1",
+                    "GET /oauth?code=&state=check HTTP/1.1", "GET //elsewhere/oauth?code=a&state=check HTTP/1.1"] {
+        precondition(LoopbackOAuth.parseCode(from: request, state: "check") == nil)
+    }
+
+    print("self-check OK")
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Orbit coral timer hand pointing toward two o'clock</title>
+  <g fill="#FF7951">
+    <path transform="rotate(-35 512 512)" d="M 512 486 H 704 A 26 26 0 0 1 704 538 H 512 A 26 26 0 0 1 512 486 Z"/>
+    <circle cx="512" cy="512" r="43"/>
+  </g>
+</svg>
