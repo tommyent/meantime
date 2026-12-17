@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// `Meantime --check` — checks that run in debug and release for every non-trivial pure function.
@@ -177,6 +178,17 @@ func runSelfCheck() {
     for typed in ["", "http://books.example.com", "http://127.0.0.1:5173", "ftp://books.example.com", "https://"] {
         precondition(Freshbos.serverURL(typed) == nil, typed)
     }
+
+    // Status item click routing: left click opens the attached panel; right click and Control-click open the menu.
+    precondition(statusItemClickAction(eventType: .leftMouseUp, modifierFlags: []) == .togglePanel, "left click toggles panel")
+    precondition(statusItemClickAction(eventType: .leftMouseDown, modifierFlags: []) == .togglePanel, "left down toggles panel")
+    precondition(statusItemClickAction(eventType: .leftMouseUp, modifierFlags: [.command]) == .togglePanel, "command-left toggles panel")
+    precondition(statusItemClickAction(eventType: .leftMouseUp, modifierFlags: [.shift, .option]) == .togglePanel, "shift/option-left toggles panel")
+    precondition(statusItemClickAction(eventType: nil, modifierFlags: []) == .togglePanel, "nil event defaults to panel")
+    precondition(statusItemClickAction(eventType: .rightMouseUp, modifierFlags: []) == .showMenu, "right click opens menu")
+    precondition(statusItemClickAction(eventType: .rightMouseDown, modifierFlags: []) == .showMenu, "right down opens menu")
+    precondition(statusItemClickAction(eventType: .leftMouseUp, modifierFlags: [.control]) == .showMenu, "control-left click opens menu")
+    precondition(statusItemClickAction(eventType: .leftMouseDown, modifierFlags: [.control]) == .showMenu, "control-left down opens menu")
 
     print("self-check OK")
 }

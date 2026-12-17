@@ -1,16 +1,122 @@
 import AppKit
 import SwiftUI
 
+extension Notification.Name {
+    static let meantimeOpenSettings = Notification.Name("MeantimeOpenSettings")
+}
+
+enum MainViewPresentation {
+    case window
+    case panel(onOpenWindow: () -> Void, onOpenSettings: () -> Void, onClose: () -> Void)
+
+    var isPanel: Bool {
+        if case .panel = self { return true }
+        return false
+    }
+}
+
 struct MainView: View {
     @EnvironmentObject var model: AppModel
-    @State private var showSettings = false
+    let presentation: MainViewPresentation
+    @State private var showSettings: Bool
     @State private var query = ""
     @State private var confirmTinyPush = false
     @State private var confirmUncertainPush = false
     @State private var confirmDelete: TimerDraft?
     @State private var editingNotes = false
 
+    init(presentation: MainViewPresentation = .window, initialShowSettings: Bool = false) {
+        self.presentation = presentation
+        self._showSettings = State(initialValue: initialShowSettings)
+    }
+
     var body: some View {
+        Group {
+            switch presentation {
+            case .window:
+                mainStack
+                    .frame(minWidth: 440, minHeight: 500)
+                    .navigationTitle("Meantime")
+                    .navigationSubtitle(todaySummary(seconds: model.today.seconds, entries: model.today.entries))
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            if model.pulling {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .accessibilityLabel("Pulling from Freshbos")
+                            } else {
+                                Button("Pull from Freshbos", systemImage: "arrow.down") { Task { await model.pull() } }
+                                    .disabled(!model.loggedIn)
+                                    .help(model.loggedIn ? "Pull clients and projects from Freshbos" : "Connect first (Settings)")
+                            }
+                        }
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Settings", systemImage: "gearshape") { showSettings = true }
+                                .help("Settings")
+                        }
+                    }
+                    .sheet(isPresented: $showSettings) { SettingsView() }
+                    .onReceive(NotificationCenter.default.publisher(for: .meantimeOpenSettings)) { _ in
+                        showSettings = true
+                    }
+            case .panel(let onOpenWindow, let onOpenSettings, let onClose):
+                Group {
+                    if editingNotes {
+                        NotesEditor(push: pushTapped, inline: true, onDone: { editingNotes = false })
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            panelHeader(onOpenWindow: onOpenWindow, onOpenSettings: onOpenSettings)
+                            Divider().padding(.horizontal, 20)
+                            mainStack
+                        }
+                    }
+                }
+                .frame(width: 480, height: 560)
+                .onExitCommand {
+                    if editingNotes {
+                        editingNotes = false
+                    } else {
+                        onClose()
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            "Delete \(confirmDelete.map(model.label) ?? "timer")? \(formatHMS(confirmDelete?.elapsed(at: model.now) ?? 0)) \(confirmDelete?.pushUncertain == true ? "may already have been saved to Freshbos. This only deletes the local timer." : "hasn't been pushed to Freshbos.")",
+            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Delete timer", role: .destructive) { confirmDelete.map(model.removeTimer) }
+        }
+        .confirmationDialog(
+            "Only \(formatHMS(model.elapsed)) on the clock — rounding bills \(formatHM(model.roundedElapsed)).",
+            isPresented: $confirmTinyPush
+        ) {
+            Button("Push \(formatHM(model.roundedElapsed))") { Task { await model.push() } }
+        }
+        .confirmationDialog(
+            "Freshbos may already have saved this timer. Check Freshbos for the previous entry. Push \(formatHM(model.roundedElapsed)) again only if you verified no entry was saved.",
+            isPresented: $confirmUncertainPush, titleVisibility: .visible
+        ) {
+            Button("I checked — push again") { Task { await model.push(confirmedUncertain: true) } }
+        }
+        .onAppear {
+            syncQueryFromLive()
+            model.pullIfStale()
+        }
+        .onChange(of: model.live.clientId) { _, _ in syncQueryFromLive() }
+        .onChange(of: model.live.projectId) { _, _ in syncQueryFromLive() }
+        .onChange(of: model.currentId) { _, _ in
+            editingNotes = false
+            syncQueryFromLive()
+        }
+        .onChange(of: model.catalog.pulledAt) { _, _ in syncQueryFromLive() }
+        .onChange(of: model.editHours) { _, _ in model.commitEdit() }
+        .onChange(of: model.editMinutes) { _, _ in model.commitEdit() }
+        .onChange(of: model.editSeconds) { _, _ in model.commitEdit() }
+    }
+
+    private var mainStack: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 if let prompt = model.idlePrompt {
@@ -30,7 +136,9 @@ struct MainView: View {
                     liveEditor
                 }
             }
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.top, presentation.isPanel ? 14 : 20)
+            .padding(.bottom, presentation.isPanel ? 16 : 20)
 
             if model.stateRecoveryBlocked {
                 Spacer(minLength: 0)
@@ -47,45 +155,43 @@ struct MainView: View {
                 undoFooter(message)
             }
         }
-        .frame(minWidth: 440, minHeight: 500)
-        .navigationTitle("Meantime")
-        .navigationSubtitle(todaySummary(seconds: model.today.seconds, entries: model.today.entries))
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if model.pulling {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel("Pulling from Freshbos")
-                } else {
-                    Button("Pull from Freshbos", systemImage: "arrow.down") { Task { await model.pull() } }
-                        .disabled(!model.loggedIn)
-                        .help(model.loggedIn ? "Pull clients and projects from Freshbos" : "Connect first (Settings)")
-                }
+    }
+
+    private func panelHeader(onOpenWindow: @escaping () -> Void, onOpenSettings: @escaping () -> Void) -> some View {
+        HStack(alignment: .center, spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Meantime")
+                    .font(.headline)
+                Text(todaySummary(seconds: model.today.seconds, entries: model.today.entries))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Settings", systemImage: "gearshape") { showSettings = true }
-                    .help("Settings")
+            Spacer(minLength: 8)
+            if model.pulling {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel("Pulling from Freshbos")
+                    .frame(width: 24, height: 24)
+            } else {
+                Button("Pull from Freshbos", systemImage: "arrow.down") { Task { await model.pull() } }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.accessoryBarAction)
+                    .disabled(!model.loggedIn)
+                    .help(model.loggedIn ? "Pull clients and projects from Freshbos" : "Connect first (Settings)")
             }
+            Button("Open Window", systemImage: "macwindow") { onOpenWindow() }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.accessoryBarAction)
+                .help("Open Meantime window")
+            Button("Settings", systemImage: "gearshape") { onOpenSettings() }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.accessoryBarAction)
+                .help("Settings")
         }
-        .sheet(isPresented: $showSettings) { SettingsView() }
-        .confirmationDialog(
-            "Delete \(confirmDelete.map(model.label) ?? "timer")? \(formatHMS(confirmDelete?.elapsed(at: model.now) ?? 0)) \(confirmDelete?.pushUncertain == true ? "may already have been saved to Freshbos. This only deletes the local timer." : "hasn't been pushed to Freshbos.")",
-            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button("Delete timer", role: .destructive) { confirmDelete.map(model.removeTimer) }
-        }
-        .onAppear {
-            syncQueryFromLive()
-            model.pullIfStale()
-        }
-        .onChange(of: model.live.clientId) { _, _ in syncQueryFromLive() }
-        .onChange(of: model.live.projectId) { _, _ in syncQueryFromLive() }
-        .onChange(of: model.currentId) { _, _ in syncQueryFromLive() }
-        .onChange(of: model.catalog.pulledAt) { _, _ in syncQueryFromLive() }
-        .onChange(of: model.editHours) { _, _ in model.commitEdit() }
-        .onChange(of: model.editMinutes) { _, _ in model.commitEdit() }
-        .onChange(of: model.editSeconds) { _, _ in model.commitEdit() }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
     }
 
     // MARK: Pieces
@@ -158,7 +264,7 @@ struct MainView: View {
             GlassEffectContainer(spacing: 10) {
                 VStack(alignment: .leading, spacing: 10) {
                     ClientProjectPicker(query: $query)
-                    NotesField(editing: $editingNotes, onPush: pushTapped)
+                    NotesField(editing: $editingNotes, usePopover: !presentation.isPanel, onPush: pushTapped)
                 }
             }
 
@@ -226,18 +332,6 @@ struct MainView: View {
             .disabled(model.pushing)
             .help(model.live.isRunning ? "Submit time so far and keep timing" : "Submit time and reset the clock")
             .accessibilityLabel("Push hours")
-            .confirmationDialog(
-                "Only \(formatHMS(model.elapsed)) on the clock — rounding bills \(formatHM(model.roundedElapsed)).",
-                isPresented: $confirmTinyPush
-            ) {
-                Button("Push \(formatHM(model.roundedElapsed))") { Task { await model.push() } }
-            }
-            .confirmationDialog(
-                "Freshbos may already have saved this timer. Check Freshbos for the previous entry. Push \(formatHM(model.roundedElapsed)) again only if you verified no entry was saved.",
-                isPresented: $confirmUncertainPush, titleVisibility: .visible
-            ) {
-                Button("I checked — push again") { Task { await model.push(confirmedUncertain: true) } }
-            }
     }
 
     /// Service, billable and date on one line; they used to sit behind a "More" disclosure.
@@ -487,6 +581,7 @@ struct TimeUnitField: View {
             .onChange(of: focused) { _, on in
                 draft = on ? (value == 0 ? "" : String(value)) : padded
             }
+            .onExitCommand { focused = false }
             .onAppear { draft = padded }
             .onChange(of: value) { _, newVal in
                 let parsed = timeUnitValue(draft.filter(\.isNumber), current: newVal, upperBound: upperBound)
@@ -571,15 +666,16 @@ struct ClientProjectPicker: View {
 
 // MARK: - Notes
 
-/// A one-line pill on the window; the full editor pops out above it.
+/// A one-line pill on the window; the full editor pops out above it (or replaces the panel body).
 struct NotesField: View {
     @EnvironmentObject var model: AppModel
     @Binding var editing: Bool
+    var usePopover: Bool = true
     let onPush: () -> Void
 
     var body: some View {
         let preview = notesPreview(model.live.note)
-        Button {
+        let pill = Button {
             editing = true
         } label: {
             HStack(spacing: 8) {
@@ -602,15 +698,20 @@ struct NotesField: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)
-        .popover(isPresented: $editing, arrowEdge: .bottom) {
-            NotesEditor(push: onPush)
-        }
         .help("Edit notes")
         .accessibilityLabel("Notes")
         .accessibilityValue(model.live.note.isEmpty ? "Empty" : preview.firstLine)
         .accessibilityHint("Opens the notes editor")
         // The editor belongs to one timer; switching timers closes it.
         .onChange(of: model.currentId) { _, _ in editing = false }
+
+        if usePopover {
+            pill.popover(isPresented: $editing, arrowEdge: .bottom) {
+                NotesEditor(push: onPush)
+            }
+        } else {
+            pill
+        }
     }
 }
 
@@ -618,7 +719,13 @@ struct NotesEditor: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let push: () -> Void
+    var inline: Bool = false
+    var onDone: (() -> Void)? = nil
     @FocusState private var focused: Bool
+
+    private func close() {
+        if let onDone { onDone() } else { dismiss() }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -638,7 +745,7 @@ struct NotesEditor: View {
                     .disabled(model.pushing)
                     .help("Close notes and push (⌘↩)")
                     .accessibilityLabel("Push hours")
-                Button("Done") { dismiss() }
+                Button("Done") { close() }
             }
             .controlSize(.small)
             // Real editor: Return inserts a newline, content scrolls past what fits.
@@ -646,7 +753,12 @@ struct NotesEditor: View {
                 .font(.body)
                 .focused($focused)
                 .onAppear { focused = true }
-                .frame(width: 440, height: 420) // about 25 lines of body text
+                .frame(
+                    minWidth: inline ? nil : 440,
+                    maxWidth: inline ? .infinity : 440,
+                    minHeight: inline ? nil : 420,
+                    maxHeight: inline ? .infinity : 420
+                )
                 .overlay(alignment: .topLeading) {
                     if model.live.note.isEmpty {
                         Text("Notes")
@@ -657,7 +769,7 @@ struct NotesEditor: View {
                     }
                 }
                 .onKeyPress(.escape) {
-                    dismiss()
+                    close()
                     return .handled
                 }
                 .help("Tab inserts a tab character; press ⌃Tab to move focus out")
@@ -665,6 +777,7 @@ struct NotesEditor: View {
                 .accessibilityHint("Press Escape or Done to close the editor")
         }
         .padding(16)
+        .onExitCommand { close() }
     }
 }
 
