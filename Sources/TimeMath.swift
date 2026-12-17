@@ -225,7 +225,7 @@ enum AppSupport {
     private(set) static var stateLoadError: String?
     static var dir: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = base.appendingPathComponent("Stint", isDirectory: true)
+        let dir = base.appendingPathComponent("Meantime", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -246,7 +246,7 @@ enum AppSupport {
             try FileManager.default.moveItem(at: stateURL, to: corrupt)
             return nil
         } catch {
-            stateLoadError = "Couldn't read or preserve state.json. Stint won't overwrite it. Fix disk access, then reopen Stint. \(error.localizedDescription)"
+            stateLoadError = "Couldn't read or preserve state.json. Meantime won't overwrite it. Fix disk access, then reopen Meantime. \(error.localizedDescription)"
             return nil
         }
     }

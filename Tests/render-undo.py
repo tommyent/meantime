@@ -16,7 +16,7 @@ repo = Path(__file__).resolve().parents[1]
 assert len(sys.argv) == 2, __doc__
 output = Path(sys.argv[1]).resolve()
 output.mkdir(parents=True, exist_ok=True)
-work = Path(tempfile.mkdtemp(prefix="stint-undo-render-"))
+work = Path(tempfile.mkdtemp(prefix="meantime-undo-render-"))
 print(f"Isolated offscreen render: {work}", flush=True)
 shutil.copytree(repo / "Sources", work / "Sources")
 shutil.copy2(repo / "Package.swift", work / "Package.swift")
@@ -33,9 +33,9 @@ replace("TimeMath.swift",
         f"URL(fileURLWithPath: {json.dumps(str(work / 'data'))})")
 replace("FreshBooks.swift", "URLSession.shared", "OffscreenNetwork.session")
 replace("Secrets.swift", 'let q: [String: Any] = [',
-        'if ProcessInfo.processInfo.environment["STINT_RENDER_UNDO"] == "1" { return nil }\n'
+        'if ProcessInfo.processInfo.environment["MEANTIME_RENDER_UNDO"] == "1" { return nil }\n'
         '        let q: [String: Any] = [')
-env = dict(os.environ, STINT_RENDER_UNDO="1", NSUnbufferedIO="YES",
+env = dict(os.environ, MEANTIME_RENDER_UNDO="1", NSUnbufferedIO="YES",
            CLANG_MODULE_CACHE_PATH=str(work / "clang-cache"),
            SWIFTPM_MODULECACHE_OVERRIDE=str(work / "swift-cache"))
 subprocess.run(["swift", "build", "--package-path", str(work), "--disable-sandbox",
@@ -44,5 +44,5 @@ subprocess.run(["swift", "build", "--package-path", str(work), "--disable-sandbo
                 "-Xcc", f"-fmodules-cache-path={work}/clang-cache",
                 "-Xswiftc", "-module-cache-path", "-Xswiftc", str(work / "swift-cache")],
                env=env, check=True)
-subprocess.run([str(work / ".build/debug/Stint"), str(output)], env=env, check=True)
+subprocess.run([str(work / ".build/debug/Meantime"), str(output)], env=env, check=True)
 assert all((output / f"undo-{theme}.png").is_file() for theme in ["light", "dark"])

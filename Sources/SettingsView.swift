@@ -224,7 +224,7 @@ struct SettingsView: View {
             let url = try await FreshBooks.shared.authorizeURL(state: state)
             NSWorkspace.shared.open(url)
             waitingForBrowser = true
-            note("Browser opened. Approve Stint, then come back here.", error: false)
+            note("Browser opened. Approve Meantime, then come back here.", error: false)
         } catch {
             loopback.stop()
             waitingForBrowser = false
@@ -274,7 +274,7 @@ struct SettingsView: View {
                 // Require cmd/ctrl/opt so plain typing can't become the shortcut.
                 guard mods & ~HotKey.shift != 0 else { return }
                 do {
-                    guard let delegate = AppDelegate.shared else { throw FBError.message("Stint's shortcut handler isn't available. Reopen Stint.") }
+                    guard let delegate = AppDelegate.shared else { throw FBError.message("Meantime's shortcut handler isn't available. Reopen Meantime.") }
                     try delegate.changeHotKey(keyCode: UInt32(event.keyCode), modifiers: mods,
                                               label: HotKey.label(modifiers: mods, key: event.charactersIgnoringModifiers ?? "?"))
                 } catch {

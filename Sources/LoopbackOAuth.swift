@@ -95,10 +95,10 @@ final class LoopbackOAuth {
                 guard let request = String(data: data, encoding: .utf8),
                       data.range(of: Data("\r\n\r\n".utf8)) != nil,
                       let code = Self.parseCode(from: request, state: state) else {
-                    Self.respond(conn, status: 400, body: "<p>Invalid sign-in callback. Return to Stint and try signing in again.</p>")
+                    Self.respond(conn, status: 400, body: "<p>Invalid sign-in callback. Return to Meantime and try signing in again.</p>")
                     return
                 }
-                Self.respond(conn, status: 200, body: "<p>Authorization received. Return to Stint to check that sign-in finishes.</p>")
+                Self.respond(conn, status: 200, body: "<p>Authorization received. Return to Meantime to check that sign-in finishes.</p>")
                 self.stop() // Consume this attempt before another connection can reuse it.
                 self.onCode?(code)
             }

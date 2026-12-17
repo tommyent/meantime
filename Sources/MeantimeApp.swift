@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // One item: play/pause glyph + clock. Any click opens the menu (Start/Pause lives
         // there); the window is reached via the hotkey or the menu.
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.autosaveName = "StintReadout"
+        statusItem.autosaveName = "MeantimeReadout"
         statusItem.button?.imagePosition = .imageLeading
         let menu = NSMenu()
         menu.delegate = self
@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.toolTip = toolTip
     }
 
-    // Finder / Spotlight / `open -a Stint` on the running process → show the window.
+    // Finder / Spotlight / `open -a Meantime` on the running process → show the window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         Task { @MainActor in presentWindow() }
         return false
@@ -98,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let hosting = NSHostingController(rootView: MainView().environmentObject(model))
             hosting.sceneBridgingOptions = [.title, .toolbars] // title carries the "pushed today" subtitle
             let w = NSWindow(contentViewController: hosting)
-            w.title = "Stint"
+            w.title = "Meantime"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             w.setContentSize(NSSize(width: 480, height: 560))
             w.isReleasedWhenClosed = false
@@ -136,10 +136,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
 
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "About Stint", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: "About Meantime", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide Stint", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "Quit Stint", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Hide Meantime", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Quit Meantime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let appItem = NSMenuItem()
         appItem.submenu = appMenu
         main.addItem(appItem)
@@ -194,11 +194,11 @@ extension AppDelegate: NSMenuDelegate {
             menu.addItem(info)
         }
         menu.addItem(.separator())
-        let openItem = NSMenuItem(title: "Open Stint", action: #selector(openFromMenu), keyEquivalent: "")
+        let openItem = NSMenuItem(title: "Open Meantime", action: #selector(openFromMenu), keyEquivalent: "")
         openItem.target = self
         menu.addItem(openItem)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Stint", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit Meantime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 }
 

@@ -3,12 +3,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 swift build -c release
-"$(swift build -c release --show-bin-path)/Stint" --check
+"$(swift build -c release --show-bin-path)/Meantime" --check
 python3 Tests/check.py
 
-APP="build/Stint.app"
+APP="build/Meantime.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/Stint" "$APP/Contents/MacOS/"
+cp "$(swift build -c release --show-bin-path)/Meantime" "$APP/Contents/MacOS/"
 cp Info.plist "$APP/Contents/"
 # Compile Liquid Glass layers and the fallback ICNS from the same artwork.
 xcrun actool "$PWD/AppIcon.icon" --compile "$PWD/$APP/Contents/Resources" \
@@ -19,8 +19,8 @@ xcrun actool "$PWD/AppIcon.icon" --compile "$PWD/$APP/Contents/Resources" \
 # SwiftPM uses the deployment target as its SDK stamp; AppKit needs the real SDK.
 SDK_VERSION=$(xcrun --show-sdk-version)
 xcrun vtool -set-build-version macos 26.0 "$SDK_VERSION" -replace \
-  -output "$APP/Contents/MacOS/Stint" "$APP/Contents/MacOS/Stint"
-python3 - "$APP/Contents/MacOS/Stint" "$SDK_VERSION" <<'PY'
+  -output "$APP/Contents/MacOS/Meantime" "$APP/Contents/MacOS/Meantime"
+python3 - "$APP/Contents/MacOS/Meantime" "$SDK_VERSION" <<'PY'
 import re
 import subprocess
 import sys

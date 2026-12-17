@@ -48,7 +48,7 @@ struct MainView: View {
             }
         }
         .frame(minWidth: 440, minHeight: 500)
-        .navigationTitle("Stint")
+        .navigationTitle("Meantime")
         .navigationSubtitle(todaySummary(seconds: model.today.seconds, entries: model.today.entries))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

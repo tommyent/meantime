@@ -42,7 +42,7 @@ enum Secrets {
             try save(cache)
             tokensNeedSaving = false
         } catch {
-            throw FBError.message("Couldn't save new sign-in tokens. Keep Stint open, check disk permissions, then retry.")
+            throw FBError.message("Couldn't save new sign-in tokens. Keep Meantime open, check disk permissions, then retry.")
         }
     }
 
@@ -117,7 +117,7 @@ enum Secrets {
     private static func keychainRead(_ account: String) -> String? {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.maa.stint",
+            kSecAttrService as String: "com.maa.meantime",
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,

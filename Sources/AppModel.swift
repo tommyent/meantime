@@ -74,9 +74,9 @@ final class AppModel: ObservableObject {
         idleMinutes = s?.idleMinutes ?? 5
         roundMinutes = [0, 15, 30].contains(s?.roundMinutes ?? 0) ? (s?.roundMinutes ?? 0) : 0
         roundDirection = s?.roundDirection ?? .nearest
-        hotKeyCode = s?.hotKeyCode ?? 0x11 // T
+        hotKeyCode = s?.hotKeyCode ?? 0x2E // M
         hotKeyModifiers = s?.hotKeyModifiers ?? (HotKey.cmd | HotKey.option | HotKey.control)
-        let savedKey = String((s?.hotKeyLabel ?? "T").drop(while: { "⌃⌥⇧⌘".contains($0) }))
+        let savedKey = String((s?.hotKeyLabel ?? "M").drop(while: { "⌃⌥⇧⌘".contains($0) }))
         hotKeyLabel = HotKey.label(modifiers: hotKeyModifiers, key: savedKey)
         let authenticated = Secrets.access != nil
         loggedIn = authenticated
@@ -168,7 +168,7 @@ final class AppModel: ObservableObject {
             return true
         } catch {
             let saved = unsavedEntryId.map { "FreshBooks already saved entry \($0). Another push and quitting are blocked until saving succeeds. " } ?? ""
-            persistenceError = saved + "Timer changes aren't saved. Keep Stint open and retry saving. \(error.localizedDescription)"
+            persistenceError = saved + "Timer changes aren't saved. Keep Meantime open and retry saving. \(error.localizedDescription)"
             return false
         }
     }
@@ -566,7 +566,7 @@ final class AppModel: ObservableObject {
     }
 }
 
-// MARK: - Pure switch-list logic (covered by `Stint --check`)
+// MARK: - Pure switch-list logic (covered by `Meantime --check`)
 
 /// One retention rule everywhere: banked time, or anything the user configured.
 /// (Toasts, list retention, and Undo must never disagree about what was kept.)

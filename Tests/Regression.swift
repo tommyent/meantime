@@ -105,7 +105,7 @@ try JSONEncoder().encode(auth).write(to: authURL)
 
 Task { @MainActor in
     do {
-        if let scenario = ProcessInfo.processInfo.environment["STINT_AUDIT_CASE"] {
+        if let scenario = ProcessInfo.processInfo.environment["MEANTIME_AUDIT_CASE"] {
             try await checkSubmissionRecovery(scenario)
             print("All regression checks passed")
             exit(0)
@@ -176,7 +176,7 @@ Task { @MainActor in
                          "Menu's Today line must read \(text)")
         }
         menuModel.pushLog = []
-        precondition(!NSApp.windows.contains { $0.title == "Stint" && $0.isVisible }, "Menu bar toggle must not open the window")
+        precondition(!NSApp.windows.contains { $0.title == "Meantime" && $0.isVisible }, "Menu bar toggle must not open the window")
         var statusWrites = 0
         let titleObservation = readout.observe(\.attributedTitle) { _, _ in statusWrites += 1 }
         let imageObservation = readout.observe(\.image) { _, _ in statusWrites += 1 }

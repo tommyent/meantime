@@ -168,7 +168,7 @@ actor FreshBooks {
         body["client_secret"] = secret
         var req = URLRequest(url: URL(string: "https://api.freshbooks.com/auth/oauth/token")!)
         req.httpMethod = "POST"
-        req.setValue("Stint/2.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("Meantime/2.0", forHTTPHeaderField: "User-Agent")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -317,7 +317,7 @@ actor FreshBooks {
         var req = request
         let access = try await validAccessToken()
         req.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization")
-        req.setValue("Stint/2.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("Meantime/2.0", forHTTPHeaderField: "User-Agent")
         let (data, resp) = try await sendAuthorized(req)
         if let http = resp as? HTTPURLResponse, http.statusCode == 401 {
             if Secrets.access == access { try await refresh() }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// `Stint --check` — checks that run in debug and release for every non-trivial pure function.
+/// `Meantime --check` — checks that run in debug and release for every non-trivial pure function.
 func runSelfCheck() {
     let now = Date(timeIntervalSince1970: 1_700_000_000)
 

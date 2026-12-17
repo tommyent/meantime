@@ -2,9 +2,9 @@
 import PackageDescription
 
 let package = Package(
-    name: "Stint",
+    name: "Meantime",
     platforms: [.macOS("26.0")],
     targets: [
-        .executableTarget(name: "Stint", path: "Sources")
+        .executableTarget(name: "Meantime", path: "Sources")
     ]
 )

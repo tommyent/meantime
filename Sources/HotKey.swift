@@ -16,7 +16,7 @@ final class HotKey {
             let status = InstallEventHandler(GetApplicationEventTarget(), hotKeyCallback, 1, &eventType, userData, &handler)
             guard status == noErr else { throw FBError.message("Couldn't install the shortcut handler (macOS error \(status)).") }
         }
-        let id = EventHotKeyID(signature: OSType(0x53544E54), id: eventId) // 'STNT'
+        let id = EventHotKeyID(signature: OSType(0x4D4E544D), id: eventId) // 'MNTM'
         var candidate: EventHotKeyRef?
         let status = RegisterEventHotKey(keyCode, modifiers, id, GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &candidate)
         guard status == noErr else {
@@ -76,7 +76,7 @@ private func hotKeyCallback(_ next: EventHandlerCallRef?, _ event: EventRef?, _ 
     var id = EventHotKeyID()
     guard GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                             nil, MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
-          id.signature == OSType(0x53544E54), id.id == hotKey.eventId else { return OSStatus(eventNotHandledErr) }
+          id.signature == OSType(0x4D4E544D), id.id == hotKey.eventId else { return OSStatus(eventNotHandledErr) }
     hotKey.onPress?()
     return noErr
 }
