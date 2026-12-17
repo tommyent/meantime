@@ -126,10 +126,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentViewController = hosting
         popover.contentSize = NSSize(width: 480, height: 560)
 
-        // Activate so the panel accepts typing and shortcuts while staying .accessory (no Dock icon).
-        NSApp.activate(ignoringOtherApps: true)
+        // Show the popover on the current Space first so activating doesn't drag the user to an
+        // already-open full window on another Space, while staying .accessory (no Dock icon).
         let preferredEdge: NSRectEdge = button.isFlipped ? .maxY : .minY
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: preferredEdge)
+        NSApp.activate()
         if let popWindow = hosting.view.window {
             popWindow.makeKey()
             // Keep the clock digits and client search unfocused until the user clicks into them.
@@ -174,7 +175,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] event in
-            if let self, let mainWindow = self.window, event.window === mainWindow {
+            if let self, let mainWindow = self.window,
+               event.window === mainWindow || event.window?.sheetParent === mainWindow {
                 self.closePanel()
             }
             return event
@@ -248,11 +250,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
         }
-        let createdWindow = (window == nil)
         if window == nil {
-            let hosting = NSHostingController(
-                rootView: MainView(initialShowSettings: openSettings).environmentObject(model)
-            )
+            let hosting = NSHostingController(rootView: MainView().environmentObject(model))
             hosting.sceneBridgingOptions = [.title, .toolbars] // title carries the "pushed today" subtitle
             let w = NSWindow(contentViewController: hosting)
             w.title = "Meantime"
@@ -267,8 +266,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             window?.orderFrontRegardless()
         }
-        if openSettings && !createdWindow {
-            NotificationCenter.default.post(name: .meantimeOpenSettings, object: nil)
+        if openSettings {
+            // Defer one turn so a freshly created window is onscreen before .sheet flips false → true.
+            Task { @MainActor in
+                NotificationCenter.default.post(name: .meantimeOpenSettings, object: nil)
+            }
         }
     }
 

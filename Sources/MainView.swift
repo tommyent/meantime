@@ -18,16 +18,15 @@ enum MainViewPresentation {
 struct MainView: View {
     @EnvironmentObject var model: AppModel
     let presentation: MainViewPresentation
-    @State private var showSettings: Bool
+    @State private var showSettings = false
     @State private var query = ""
     @State private var confirmTinyPush = false
     @State private var confirmUncertainPush = false
     @State private var confirmDelete: TimerDraft?
     @State private var editingNotes = false
 
-    init(presentation: MainViewPresentation = .window, initialShowSettings: Bool = false) {
+    init(presentation: MainViewPresentation = .window) {
         self.presentation = presentation
-        self._showSettings = State(initialValue: initialShowSettings)
     }
 
     var body: some View {
