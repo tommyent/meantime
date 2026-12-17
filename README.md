@@ -4,7 +4,7 @@
 
 A menu bar timer for macOS that logs billable time to [Freshbos](https://github.com/wesbos/freshbos).
 
-<p align="center"><img src="docs/images/panel-glass-light.png" width="460" alt="Meantime's timer panel under the menu bar clock, with a running timer for Northwind Studio and two paused timers"></p>
+<p align="center"><img src="docs/images/panel-glass-light.jpg" width="460" alt="Meantime's timer panel under the menu bar clock, with a running timer for Northwind Studio and two paused timers"></p>
 
 Meantime is in beta. Download it from [Releases](https://github.com/tommyent/meantime/releases).
 
@@ -20,7 +20,7 @@ macOS 26 or later, Apple silicon.
 - Choose a Glass or Solid look, and light, dark or your Mac's own setting.
 - Launch at login, if you turn it on in Settings.
 
-<p align="center"><img src="docs/images/window-glass-light.png" width="380" alt="The full Meantime window in Glass, light"> <img src="docs/images/window-solid-dark.png" width="380" alt="The full Meantime window in Solid, dark"></p>
+<p align="center"><img src="docs/images/window-glass-light.jpg" width="380" alt="The full Meantime window in Glass, light"> <img src="docs/images/window-solid-dark.png" width="380" alt="The full Meantime window in Solid, dark"></p>
 
 ## Install
 
@@ -34,7 +34,7 @@ Meantime lives in the menu bar as a clock. It has no Dock icon until you open it
 
 - **Click the clock** for the timer panel. **Right-click** (or Control-click) it for a menu with Start or Pause, Open Meantime and Quit.
 - **Open the full window** with the window button at the top of the panel.
-- **Set the time by hand:** click the hours, minutes or seconds and type.
+- **Set the time by hand:** pause the timer, then click the hours, minutes or seconds and type.
 - **Start a new timer** with ⌘N, or the + next to Timers. It pauses the current one and keeps it in the list.
 - **Push** with the Push button or ⌘↩. The line under the clock says what will be pushed after rounding.
 - **Pick the entry date** next to Billable; it starts as today.
@@ -47,7 +47,7 @@ Open Settings with the gear in the panel or the window.
 - **Timer:** rounding on push (none, 15 or 30 minutes; nearest, always up or always down), the idle warning, the toggle shortcut and Launch at login.
 - **Appearance:** Theme (Glass or Solid) for the window and the panel, and Mode (System, Light or Dark).
 
-<p align="center"><img src="docs/images/panel-solid-dark.png" width="400" alt="The timer panel in Solid, dark"></p>
+<p align="center"><img src="docs/images/panel-solid-dark.jpg" width="400" alt="The timer panel in Solid, dark"></p>
 
 ## Connect Freshbos
 

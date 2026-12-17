@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Meantime — macOS menu bar timer for Freshbos</title>
   <meta name="description" content="A macOS menu bar timer that logs billable time to Freshbos. Free beta DMG for macOS 26 or later on Apple silicon.">
+  <link rel="icon" href="images/icon.png">
   <style>
     :root {
       --bg: #f6f8fb;
@@ -275,7 +276,6 @@
       background: #d8e2ef;
     }
 
-    /* Exact stand-in aspect ratios matching ref/ */
     .shot-slot--panel {
       max-width: 520px;
       aspect-ratio: 1121 / 1281;
@@ -295,6 +295,10 @@
     /* Section base */
     .section {
       padding: 96px 0;
+    }
+
+    section[id] {
+      scroll-margin-top: 68px;
     }
 
     .section--white {
@@ -476,12 +480,6 @@
 
     .step-block p {
       margin: 0;
-      font-size: 14.5px;
-      color: var(--ink-secondary);
-    }
-
-    .step-note {
-      margin-top: 26px;
       font-size: 14.5px;
       color: var(--ink-secondary);
     }
@@ -699,7 +697,7 @@
 
         <div class="hero-stage">
           <div class="shot-slot shot-slot--panel">
-            <img src="images/panel-glass-light.png" width="1121" height="1281" alt="Meantime's glass panel open under its menu bar clock, with a running timer and two paused ones">
+            <img src="images/panel-glass-light.jpg" width="1121" height="1281" alt="Meantime's glass panel open under its menu bar clock, with a running timer and two paused ones">
           </div>
         </div>
       </div>
@@ -738,7 +736,7 @@
 
           <div class="workflow-media">
             <div class="shot-slot shot-slot--panel">
-              <img src="images/panel-solid-dark.png" width="1121" height="1281" alt="Meantime menu bar panel in Solid Dark theme">
+              <img src="images/panel-solid-dark.jpg" width="1121" height="1281" alt="Meantime menu bar panel in Solid Dark theme">
             </div>
           </div>
         </div>
@@ -759,7 +757,7 @@
               <p>Translucent macOS 26 glass window over your desktop.</p>
             </div>
             <div class="shot-slot shot-slot--window">
-              <img src="images/window-glass-light.png" width="1123" height="1320" alt="Meantime full window in Glass Light theme">
+              <img src="images/window-glass-light.jpg" width="1123" height="1320" alt="Meantime full window in Glass Light theme">
             </div>
           </div>
 
