@@ -516,14 +516,18 @@ final class AppModel: ObservableObject {
     }
 
     /// Connects and pulls. Client, project and service picks are IDs in one Freshbos; another
-    /// install reuses the same numbers for other records, so switching installs drops the picks
-    /// and the old catalog (time and notes stay).
+    /// install reuses the same numbers for other records, so switching installs drops every copy
+    /// of the picks (timers, last push, Undo, push history) and the old catalog. Time and notes stay.
     func connect(server: String, token: String) async throws {
         let previous = Secrets.read(account: "server")
         _ = try await Freshbos.shared.connect(server: server, token: token)
         if Secrets.read(account: "server") != previous {
-            for i in timers.indices {
-                timers[i].clientId = nil; timers[i].projectId = nil; timers[i].serviceId = nil
+            func dropPicks(_ d: inout TimerDraft) { d.clientId = nil; d.projectId = nil; d.serviceId = nil }
+            for i in timers.indices { dropPicks(&timers[i]) }
+            if lastPushed != nil { dropPicks(&lastPushed!) }
+            if undoDraft != nil { dropPicks(&undoDraft!) }
+            for i in pushLog.indices {
+                pushLog[i].clientId = nil; pushLog[i].projectId = nil; pushLog[i].serviceId = nil
             }
             syncEditFromLive()
             persist()

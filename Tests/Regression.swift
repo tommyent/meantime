@@ -349,10 +349,12 @@ Task { @MainActor in
         print("PASS: an empty timer's automatic date follows the day its session starts")
 
         reset()
-        model.live.entryDate = yesterday; model.live.customEntryDate = true
+        // Two days back: ten minutes before "now" can never land on it, even just after midnight.
+        let twoDaysAgo = Calendar.current.date(byAdding: .day, value: -2, to: today)!
+        model.live.entryDate = twoDaysAgo; model.live.customEntryDate = true
         await model.push()
         let day = DateFormatter(); day.locale = Locale(identifier: "en_US_POSIX"); day.dateFormat = "yyyy-MM-dd"
-        precondition(RegressionNetwork.pushedStartedAt == day.string(from: yesterday) + "T09:00:00",
+        precondition(RegressionNetwork.pushedStartedAt == day.string(from: twoDaysAgo) + "T09:00:00",
                      "Freshbos files entries by started_at's wall-clock date: send local time with no offset")
         print("PASS: started_at is local wall-clock time on the entry's day, so evening time stays on its date")
 
@@ -458,16 +460,24 @@ Task { @MainActor in
         print("PASS: connect sends the token to the typed address only, rejects malformed or refused tokens, and requires a fresh Pull")
 
         reset(); model.live.serviceId = 5
+        model.lastPushed = a; model.pushLog = [PushRecord(at: Date(), seconds: 600, clientId: 1, projectId: 10, serviceId: 5)]
         try await model.connect(server: "books.example.com", token: "fbos_check")
         precondition(model.timers.map(\.projectId) == [10, 11] && model.live.serviceId == 5 && model.pullError == nil,
                      "Reconnecting to the same Freshbos keeps the picks")
+        precondition(model.lastPushed?.projectId == 10 && model.pushLog[0].projectId == 10)
+        model.removeTimer(model.timers[1])
         RegressionNetwork.configure()
         try await model.connect(server: "https://other.example.com", token: "fbos_other")
+        model.undo()
         precondition(model.timers.allSatisfy { $0.clientId == nil && $0.projectId == nil && $0.serviceId == nil },
-                     "Another Freshbos reuses the same IDs for other records: picks must go")
-        precondition(model.timers.map(\.accumulated) == [600, 1200] && model.timers[0].note == a.note)
+                     "Another Freshbos reuses the same IDs for other records: picks must go, Undo's copy included")
+        precondition(model.lastPushed?.projectId == nil && model.lastPushed?.clientId == nil &&
+                     model.pushLog.allSatisfy { $0.clientId == nil && $0.projectId == nil && $0.serviceId == nil })
+        precondition(Set(model.timers.map(\.accumulated)) == [600, 1200] && model.timers.contains { $0.note == a.note })
         precondition(AppSupport.loadState()?.live.projectId == nil && model.catalog.projects.map(\.id) == [10])
         precondition(RegressionNetwork.authorizations.allSatisfy { $0 == "Bearer fbos_other" })
+        model.resetKeepingLastPush()
+        precondition(model.live.clientId == nil && model.live.projectId == nil, "New Timer from Last Push must not bring old picks back")
         try Secrets.update(["server": "https://books.example.com", "token": "fbos_check", "catalogReady": "true"])
         print("PASS: connecting to a different Freshbos clears client/project/service picks and keeps time and notes")
 
