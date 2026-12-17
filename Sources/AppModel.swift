@@ -515,6 +515,25 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Connects and pulls. Client, project and service picks are IDs in one Freshbos; another
+    /// install reuses the same numbers for other records, so switching installs drops the picks
+    /// and the old catalog (time and notes stay).
+    func connect(server: String, token: String) async throws {
+        let previous = Secrets.read(account: "server")
+        _ = try await Freshbos.shared.connect(server: server, token: token)
+        if Secrets.read(account: "server") != previous {
+            for i in timers.indices {
+                timers[i].clientId = nil; timers[i].projectId = nil; timers[i].serviceId = nil
+            }
+            syncEditFromLive()
+            persist()
+            catalog = Catalog()
+            try AppSupport.saveCatalog(catalog)
+        }
+        loggedIn = true
+        await pull()
+    }
+
     func pull() async {
         guard !pulling else { return }
         pulling = true

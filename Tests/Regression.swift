@@ -17,6 +17,7 @@ enum RegressionNetwork {
     static var emptyClients = false
     static var catalogFailure = false
     static var pushedNote: String?
+    static var pushedStartedAt: String?
     static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RegressionProtocol.self]
@@ -37,7 +38,8 @@ enum RegressionNetwork {
         let path = request.url!.path
         requests.append(path)
         authorizations.append(request.value(forHTTPHeaderField: "Authorization") ?? "")
-        precondition(request.url!.scheme == "https" && request.url!.host == "books.example.com", "Only the configured Freshbos")
+        precondition(request.url!.scheme == "https" && ["books.example.com", "other.example.com"].contains(request.url!.host!),
+                     "Only the configured Freshbos")
         if unauthorized > 0 {
             unauthorized -= 1
             return (401, Data(#"{"ok":false,"error":"unauthorized"}"#.utf8), delay)
@@ -60,6 +62,7 @@ enum RegressionNetwork {
             while case let n = stream.read(&buffer, maxLength: buffer.count), n > 0 { body.append(buffer, count: n) }
             let entry = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["time_entry"] as? [String: Any]
             pushedNote = entry?["note"] as? String
+            pushedStartedAt = entry?["started_at"] as? String
         }
         let body: [String: Any] = ["ok": true, "data": ["sourceId": "999", "duration": duration as Any? ?? NSNull()]]
         return (status, try! JSONSerialization.data(withJSONObject: body), delay)
@@ -346,6 +349,14 @@ Task { @MainActor in
         print("PASS: an empty timer's automatic date follows the day its session starts")
 
         reset()
+        model.live.entryDate = yesterday; model.live.customEntryDate = true
+        await model.push()
+        let day = DateFormatter(); day.locale = Locale(identifier: "en_US_POSIX"); day.dateFormat = "yyyy-MM-dd"
+        precondition(RegressionNetwork.pushedStartedAt == day.string(from: yesterday) + "T09:00:00",
+                     "Freshbos files entries by started_at's wall-clock date: send local time with no offset")
+        print("PASS: started_at is local wall-clock time on the entry's day, so evening time stays on its date")
+
+        reset()
         model.timers[0].runningSince = Date().addingTimeInterval(-10)
         model.timers[1].runningSince = Date().addingTimeInterval(-10)
         model.persist()
@@ -445,6 +456,20 @@ Task { @MainActor in
                      "A new connection must pull before pushing")
         try Secrets.update(["token": "fbos_check", "catalogReady": "true"])
         print("PASS: connect sends the token to the typed address only, rejects malformed or refused tokens, and requires a fresh Pull")
+
+        reset(); model.live.serviceId = 5
+        try await model.connect(server: "books.example.com", token: "fbos_check")
+        precondition(model.timers.map(\.projectId) == [10, 11] && model.live.serviceId == 5 && model.pullError == nil,
+                     "Reconnecting to the same Freshbos keeps the picks")
+        RegressionNetwork.configure()
+        try await model.connect(server: "https://other.example.com", token: "fbos_other")
+        precondition(model.timers.allSatisfy { $0.clientId == nil && $0.projectId == nil && $0.serviceId == nil },
+                     "Another Freshbos reuses the same IDs for other records: picks must go")
+        precondition(model.timers.map(\.accumulated) == [600, 1200] && model.timers[0].note == a.note)
+        precondition(AppSupport.loadState()?.live.projectId == nil && model.catalog.projects.map(\.id) == [10])
+        precondition(RegressionNetwork.authorizations.allSatisfy { $0 == "Bearer fbos_other" })
+        try Secrets.update(["server": "https://books.example.com", "token": "fbos_check", "catalogReady": "true"])
+        print("PASS: connecting to a different Freshbos clears client/project/service picks and keeps time and notes")
 
         reset(); model.removeTimer(model.live)
         try await Task.sleep(nanoseconds: 12_100_000_000)

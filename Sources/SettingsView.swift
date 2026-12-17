@@ -168,12 +168,9 @@ struct SettingsView: View {
         busy = true
         defer { busy = false }
         do {
-            _ = try await Freshbos.shared.connect(server: server, token: token)
+            try await model.connect(server: server, token: token)
             token = ""
             server = Secrets.read(account: "server") ?? server
-            model.loggedIn = true
-            note("Connected. Pulling clients and projects…", error: false)
-            await model.pull()
             if let err = model.pullError {
                 note("Connected, but Pull failed: \(err)", error: true)
             } else {

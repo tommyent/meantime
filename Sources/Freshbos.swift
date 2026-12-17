@@ -112,12 +112,15 @@ actor Freshbos {
             throw FBError.message("Pull clients and projects successfully before pushing.")
         }
 
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        // Freshbos files an entry under started_at's wall-clock date (its own timer sends no offset),
+        // so send this Mac's local time; UTC would move evening time to the next day.
+        let wallClock = ISO8601DateFormatter()
+        wallClock.timeZone = .current
+        wallClock.formatOptions = [.withFullDate, .withTime, .withDashSeparatorInDate, .withColonSeparatorInTime]
         var entry: [String: Any] = [
             "is_logged": true,
             "duration": duration,
-            "started_at": iso.string(from: startedAt(entryDate: draft.entryDate, duration: TimeInterval(duration), now: now)),
+            "started_at": wallClock.string(from: startedAt(entryDate: draft.entryDate, duration: TimeInterval(duration), now: now)),
             "client_id": clientId,
             "project_id": projectId,
             "note": draft.note,
