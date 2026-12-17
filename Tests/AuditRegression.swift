@@ -53,7 +53,7 @@ func checkSubmissionRecovery(_ scenario: String) async throws {
         await submission.value
         precondition(model.live.accumulated == 0 && model.pushLog.last?.entryId == 999)
         precondition(model.persistenceError?.contains("999") == true,
-                     "The failed local save must identify the entry FreshBooks already saved")
+                     "The failed local save must identify the entry Freshbos already saved")
         precondition(model.canPush() != nil, "A failed saved-entry write must block all further pushes")
         precondition(!model.prepareToQuit(), "Quit must be refused while the saved entry cannot be persisted")
         try FileManager.default.moveItem(at: AppSupport.stateURL, to: AppSupport.dir.appendingPathComponent("post-save-blocker"))
@@ -73,7 +73,7 @@ func checkSubmissionRecovery(_ scenario: String) async throws {
                      "A lost response must leave the uncertainty warning and show only the network error as detail")
         await model.push()
         precondition(RegressionNetwork.paths.count == 1, "Push must require explicit reconciliation before another POST")
-        precondition(model.pushError?.contains("Check FreshBooks") == true)
+        precondition(model.pushError?.contains("Check Freshbos") == true)
         let restarted = AppModel()
         await restarted.push()
         precondition(RegressionNetwork.paths.count == 1, "The ambiguous-write guard must survive relaunch")
@@ -95,7 +95,7 @@ func checkAuditFindings() async throws {
     for status in [500, 503, 408] {
         RegressionNetwork.configure(status: status)
         await model.push()
-        precondition(model.live.pushUncertain == true && model.pushError == "FreshBooks returned HTTP \(status).")
+        precondition(model.live.pushUncertain == true && model.pushError == "Freshbos returned HTTP \(status).")
         await model.push()
         precondition(RegressionNetwork.paths.count == 1)
         model.live.pushUncertain = nil
@@ -127,12 +127,13 @@ func checkAuditFindings() async throws {
     model.live.note = "Keep my draft"; model.live.accumulated = 1234
     try AppSupport.saveCatalog(model.catalog)
     try model.logOut()
-    for key in ["access", "refresh", "expiry", "identityId", "businessId", "accountId", "businessName", "catalogReady"] {
-        precondition(Secrets.read(account: key) == nil, "Logout must clear \(key)")
+    for key in ["token", "businessName", "catalogReady"] {
+        precondition(Secrets.read(account: key) == nil, "Disconnect must clear \(key)")
     }
+    precondition(Secrets.read(account: "server") == "https://books.example.com", "Disconnect keeps the address for reconnecting")
     precondition(model.catalog.clients.isEmpty && AppSupport.loadCatalog().projects.isEmpty)
     precondition(model.live.note == "Keep my draft" && model.live.accumulated == 1234)
-    try Secrets.setTokens(access: "second-access", refresh: "second-refresh", expiry: Date().addingTimeInterval(86400))
+    try Secrets.update(["token": "fbos_second"])
     model.loggedIn = true
     RegressionNetwork.configure(); RegressionNetwork.catalogFailure = true
     await model.pull()
@@ -143,9 +144,10 @@ func checkAuditFindings() async throws {
     precondition(RegressionNetwork.paths.count == beforePush)
     RegressionNetwork.configure(); RegressionNetwork.emptyClients = true
     await model.pull()
-    precondition(model.pullError == nil && RegressionNetwork.paths.filter { $0.hasSuffix("/users/clients") }.count == 1)
-    precondition(Secrets.read(account: "identityId") == "2" && Secrets.read(account: "catalogReady") == "true")
-    print("PASS: logout clears account identity/catalog and preserves time/notes; failed Pull blocks a new account's Push; empty client page stops pagination")
+    precondition(model.pullError == nil && model.catalog.clients.isEmpty && model.catalog.projects.count == 1)
+    precondition(RegressionNetwork.paths == ["/api/resources/clients", "/api/resources/projects", "/api/resources/services"])
+    precondition(RegressionNetwork.authorizations.allSatisfy { $0 == "Bearer fbos_second" } && Secrets.read(account: "catalogReady") == "true")
+    print("PASS: disconnect clears token/business/catalog, keeps the address and time/notes; failed Pull blocks Push; an empty client list still pulls")
 
     for enabled in [false, true] {
         let service = RegressionLoginService.shared
@@ -217,7 +219,7 @@ func checkAuditFindings() async throws {
 /// Main-window presentation glue: the bindings the views use, exercised through the same code.
 @MainActor
 func checkWindowRedesign() async throws {
-    try Secrets.update(["catalogReady": "true", "identityId": "1", "businessId": "1"])
+    try Secrets.update(["catalogReady": "true"])
     let model = AppModel()
     model.idleMinutes = 0
     model.loggedIn = true
@@ -355,7 +357,7 @@ func checkUncertainPushNotice() async throws {
         try await Task.sleep(for: .milliseconds(10))
     }
     precondition(model.pushing && model.live.pushUncertain == true &&
-                 RegressionNetwork.paths.first?.hasSuffix("/time_entries") == true)
+                 RegressionNetwork.paths.first == "/api/resources/timeEntries")
     let shownDuringPush = try await showsAmberNotice()
     precondition(model.pushing, "The capture must happen before the push finishes")
     precondition(!shownDuringPush, "MainView shows the amber uncertain-push notice while pushing")
@@ -378,7 +380,7 @@ func checkUncertainPushNotice() async throws {
 /// ⌘↩ is the one key that pushes; Return, Shift-Return and Enter without ⌘ never do.
 @MainActor
 func checkPushShortcut() async throws {
-    try Secrets.update(["catalogReady": "true", "identityId": "1", "businessId": "1"])
+    try Secrets.update(["catalogReady": "true"])
     let model = AppModel()
     model.idleMinutes = 0
     model.loggedIn = true
@@ -408,11 +410,11 @@ func checkPushShortcut() async throws {
         }
     }
     try await Task.sleep(nanoseconds: 300_000_000)
-    precondition(!RegressionNetwork.paths.contains { $0.hasSuffix("/time_entries") } && !model.pushing,
+    precondition(!RegressionNetwork.paths.contains { $0 == "/api/resources/timeEntries" } && !model.pushing,
                  "Return, Shift-Return and Enter without ⌘ must not push")
     precondition(window.performKeyEquivalent(with: key("\r", 36, .command)), "⌘↩ must reach Push")
     while model.pushing || RegressionNetwork.paths.isEmpty { try await Task.sleep(nanoseconds: 50_000_000) }
-    precondition(RegressionNetwork.paths.filter { $0.hasSuffix("/time_entries") }.count == 1 && model.pushError == nil,
+    precondition(RegressionNetwork.paths.filter { $0 == "/api/resources/timeEntries" }.count == 1 && model.pushError == nil,
                  "⌘↩ pushes exactly once")
     window.contentView = nil
     window.close()

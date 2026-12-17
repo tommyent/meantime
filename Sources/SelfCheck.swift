@@ -54,7 +54,7 @@ func runSelfCheck() {
     precondition(roundForPush(14 * 60, incrementMinutes: 15, direction: .down) == 0, "under one increment floors to zero")
     precondition(roundForPush(16 * 60, incrementMinutes: 15, direction: .down) == 900)
     precondition(roundForPush(44 * 60, incrementMinutes: 30, direction: .down) == 1800)
-    // FreshBooks' whole-minute normalization, including the zero-result boundary.
+    // Whole-minute normalization, including the zero-result boundary.
     for (input, saved) in [(0, 0), (1, 0), (29, 0), (30, 60), (59, 60), (60, 60), (61, 60), (89, 60), (90, 120)] {
         precondition(roundForPush(Double(input), incrementMinutes: 0, direction: .nearest) == Double(saved))
     }
@@ -89,11 +89,12 @@ func runSelfCheck() {
     precondition(total.seconds == 3300 && total.entries == 3, "today total skips other days")
     precondition(todayTotal(log, on: now, clientId: 1, projectId: 10) == 2700, "per-project today total")
     precondition(todayTotal(log, on: now, clientId: 3, projectId: 30) == 0)
+    precondition(todayTotal([PushRecord(at: now, seconds: 600)], on: now, clientId: nil, projectId: nil) == 0,
+                 "an unassigned timer shows nothing pushed, even beside records with no project")
 
     // Error tidying
     precondition(FBError.tidy(#"{"message":"boom"}"#) == "boom")
-    precondition(FBError.tidy(#"{"error":"invalid_client"}"#) == "invalid_client")
-    precondition(FBError.tidy(#"{"response":{"errors":[{"message":"bad entry"}]}}"#) == "bad entry")
+    precondition(FBError.tidy(#"{"ok":false,"error":"This API token is read-only"}"#) == "This API token is read-only")
     precondition(FBError.tidy("plain text") == "plain text")
 
     // Unified list: pruning drops blank rows but never the current one
@@ -166,13 +167,15 @@ func runSelfCheck() {
         precondition(HotKey.label(modifiers: HotKey.control, key: key) == "⌃" + name)
     }
 
-    // Callback state, route, method and duplicate parameters are trust boundaries.
-    precondition(LoopbackOAuth.parseCode(from: "GET /oauth?code=a%2Bb&state=check HTTP/1.1\r\n\r\n", state: "check") == "a+b")
-    for request in ["GET /oauth?code=a HTTP/1.1", "GET /oauth?code=a&state=wrong HTTP/1.1",
-                    "GET /wrong?code=a&state=check HTTP/1.1", "POST /oauth?code=a&state=check HTTP/1.1",
-                    "GET /oauth?code=a&code=b&state=check HTTP/1.1", "GET /oauth?code=a&state=check&state=check HTTP/1.1",
-                    "GET /oauth?code=&state=check HTTP/1.1", "GET //elsewhere/oauth?code=a&state=check HTTP/1.1"] {
-        precondition(LoopbackOAuth.parseCode(from: request, state: "check") == nil)
+    // The token only ever goes to an https origin, or plain http on this Mac.
+    for (typed, origin) in [("books.example.com", "https://books.example.com"),
+                            (" \"https://Books.Example.com/invoices?x=1#y\" ", "https://books.example.com"),
+                            ("https://user:pw@books.example.com:8443/a", "https://books.example.com:8443"),
+                            ("http://localhost:5173/settings", "http://localhost:5173")] {
+        precondition(Freshbos.serverURL(typed)?.absoluteString == origin, typed)
+    }
+    for typed in ["", "http://books.example.com", "http://127.0.0.1:5173", "ftp://books.example.com", "https://"] {
+        precondition(Freshbos.serverURL(typed) == nil, typed)
     }
 
     print("self-check OK")

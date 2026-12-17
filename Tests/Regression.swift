@@ -10,13 +10,14 @@ enum RegressionNetwork {
     static var duration: Int? = 600
     static var delay = 0.01
     static var unauthorized = 0
-    static var tokenStatus = 200
-    static var tokenError = "invalid_grant"
+    static var authenticated = true
     static var requests: [String] = []
+    static var authorizations: [String] = []
     static var loseResponse = false
     static var emptyClients = false
     static var catalogFailure = false
     static var pushedNote: String?
+    static var pushedStartedAt: String?
     static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RegressionProtocol.self]
@@ -24,51 +25,46 @@ enum RegressionNetwork {
     }()
 
     static func configure(status: Int = 200, duration: Int? = 600, delay: Double = 0.01, unauthorized: Int = 0,
-                          tokenStatus: Int = 200, tokenError: String = "invalid_grant", loseResponse: Bool = false) {
+                          loseResponse: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         self.status = status; self.duration = duration; self.delay = delay
-        self.unauthorized = unauthorized; requests = []
-        self.tokenStatus = tokenStatus; self.tokenError = tokenError
+        self.unauthorized = unauthorized; requests = []; authorizations = []
         self.loseResponse = loseResponse
-        emptyClients = false; catalogFailure = false
+        emptyClients = false; catalogFailure = false; authenticated = true
     }
 
     static func response(_ request: URLRequest) -> (Int, Data, Double) {
         lock.lock(); defer { lock.unlock() }
         let path = request.url!.path
         requests.append(path)
-        if path.hasSuffix("/token") {
-            precondition(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
-            if tokenStatus != 200 {
-                return (tokenStatus, try! JSONSerialization.data(withJSONObject: ["error": tokenError]), delay)
-            }
-            return (200, Data(#"{"access_token":"rotated-access","refresh_token":"rotated-refresh","expires_in":43200}"#.utf8), delay)
-        }
+        authorizations.append(request.value(forHTTPHeaderField: "Authorization") ?? "")
+        precondition(request.url!.scheme == "https" && ["books.example.com", "other.example.com"].contains(request.url!.host!),
+                     "Only the configured Freshbos")
         if unauthorized > 0 {
             unauthorized -= 1
-            return (401, Data(#"{"message":"expired token"}"#.utf8), delay)
+            return (401, Data(#"{"ok":false,"error":"unauthorized"}"#.utf8), delay)
         }
-        if path.hasSuffix("/users/me") {
-            return (catalogFailure ? 500 : 200,
-                    Data(#"{"response":{"id":2,"business_memberships":[{"business":{"id":2,"account_id":"second-account","name":"Test business"}}]}}"#.utf8), delay)
+        if path == "/api/auth/session" {
+            return (200, Data((authenticated ? #"{"authenticated":true,"business":{"name":"Test business"}}"# : #"{"authenticated":false}"#).utf8), delay)
         }
-        if path.hasSuffix("/users/clients") {
-            return (200, emptyClients ? Data(#"{"response":{"result":{"clients":[],"pages":99}}}"#.utf8) :
-                        Data(#"{"response":{"result":{"clients":[{"id":1,"organization":"Test client"}],"pages":1}}}"#.utf8), delay)
+        if path == "/api/resources/clients" {
+            return (catalogFailure ? 500 : 200, emptyClients ? Data(#"{"data":[]}"#.utf8) :
+                        Data(#"{"data":[{"sourceId":"1","organization":"Test client","visibilityState":0}]}"#.utf8), delay)
         }
-        if path.hasSuffix("/projects") {
-            return (200, Data(#"{"projects":[{"id":10,"title":"Test project","client_id":1}],"meta":{"pages":1}}"#.utf8), delay)
+        if path == "/api/resources/projects" {
+            return (200, Data(#"{"data":[{"sourceId":"10","title":"Test project","clientSourceId":"1","complete":false,"active":true}]}"#.utf8), delay)
         }
-        if path.hasSuffix("/services") { return (200, Data(#"{"services":[],"meta":{"pages":1}}"#.utf8), delay) }
-        precondition(path.hasSuffix("/time_entries"), "Every non-loopback request must be handled by the local stub")
+        if path == "/api/resources/services" { return (200, Data(#"{"data":[]}"#.utf8), delay) }
+        precondition(path == "/api/resources/timeEntries", "Every request must be handled by the local stub")
         if let stream = request.httpBodyStream {
             stream.open(); defer { stream.close() }
             var body = Data(), buffer = [UInt8](repeating: 0, count: 4096)
             while case let n = stream.read(&buffer, maxLength: buffer.count), n > 0 { body.append(buffer, count: n) }
             let entry = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["time_entry"] as? [String: Any]
             pushedNote = entry?["note"] as? String
+            pushedStartedAt = entry?["started_at"] as? String
         }
-        let body: [String: Any] = ["time_entry": ["id": 999, "duration": duration as Any? ?? NSNull()]]
+        let body: [String: Any] = ["ok": true, "data": ["sourceId": "999", "duration": duration as Any? ?? NSNull()]]
         return (status, try! JSONSerialization.data(withJSONObject: body), delay)
     }
 
@@ -98,9 +94,8 @@ final class RegressionProtocol: URLProtocol {
 
 runSelfCheck()
 let authURL = AppSupport.dir.appendingPathComponent("auth.json")
-let auth = ["clientId": "check-client", "clientSecret": "check-secret", "access": "check-access",
-            "refresh": "check-refresh", "expiry": String(Date().timeIntervalSince1970 + 86400),
-            "identityId": "1", "businessId": "1", "accountId": "check", "catalogReady": "true"]
+let auth = ["server": "https://books.example.com", "token": "fbos_check", "businessName": "Test business",
+            "catalogReady": "true"]
 try JSONEncoder().encode(auth).write(to: authURL)
 
 Task { @MainActor in
@@ -297,7 +292,7 @@ Task { @MainActor in
         reset(); RegressionNetwork.configure(duration: nil)
         await model.push()
         precondition(model.live.accumulated == 600 && model.live.pushUncertain == true)
-        precondition(model.pushError == "FreshBooks didn't confirm the saved time.")
+        precondition(model.pushError == "Freshbos didn't confirm the saved time.")
         print("PASS: failures, zero results, and unverifiable results retain the clock")
 
         reset(); RegressionNetwork.configure(duration: 540)
@@ -305,16 +300,17 @@ Task { @MainActor in
         precondition(model.pushLog.first?.seconds == 540 && model.lastPushed?.accumulated == 540)
         precondition(model.pushLog.first?.requested == 600 && model.pushLog.first?.entryId != nil && model.pushLog.first?.error == nil)
         precondition(model.live.accumulated == 0 && model.billingNotice?.contains("saved") == true)
-        print("PASS: local totals use FreshBooks' saved duration")
+        print("PASS: local totals use Freshbos' saved duration")
 
         reset(); RegressionNetwork.configure(unauthorized: 1)
         await model.push()
-        precondition(RegressionNetwork.paths.map { $0.components(separatedBy: "/").last! } == ["time_entries", "token", "time_entries"])
-        precondition(model.pushLog.count == 1 && model.live.accumulated == 0)
-        reset(); RegressionNetwork.configure(unauthorized: 2)
-        await model.push()
-        precondition(RegressionNetwork.paths.count == 3 && model.live.accumulated == 600 && model.pushError != nil)
-        print("PASS: 401 refresh retries once, then preserves time on failure")
+        precondition(RegressionNetwork.paths == ["/api/resources/timeEntries"] && RegressionNetwork.authorizations == ["Bearer fbos_check"])
+        precondition(model.live.accumulated == 600 && model.live.pushUncertain == nil && model.pushError?.contains("Connect again") == true,
+                     "A refused token saved nothing: keep the time, with no uncertainty guard")
+        precondition(!model.loggedIn && Secrets.token == nil && Secrets.read(account: "server") == "https://books.example.com")
+        precondition(!AppModel().loggedIn, "The forgotten token stays forgotten after relaunch")
+        try Secrets.update(["token": "fbos_check"])
+        print("PASS: a refused token is forgotten (address kept), sends no retry and keeps the time")
 
         for seconds in [1.0, 29.0] {
             reset(); model.live.accumulated = seconds; model.now = Date()
@@ -353,6 +349,16 @@ Task { @MainActor in
         print("PASS: an empty timer's automatic date follows the day its session starts")
 
         reset()
+        // Two days back: ten minutes before "now" can never land on it, even just after midnight.
+        let twoDaysAgo = Calendar.current.date(byAdding: .day, value: -2, to: today)!
+        model.live.entryDate = twoDaysAgo; model.live.customEntryDate = true
+        await model.push()
+        let day = DateFormatter(); day.locale = Locale(identifier: "en_US_POSIX"); day.dateFormat = "yyyy-MM-dd"
+        precondition(RegressionNetwork.pushedStartedAt == day.string(from: twoDaysAgo) + "T09:00:00",
+                     "Freshbos files entries by started_at's wall-clock date: send local time with no offset")
+        print("PASS: started_at is local wall-clock time on the entry's day, so evening time stays on its date")
+
+        reset()
         model.timers[0].runningSince = Date().addingTimeInterval(-10)
         model.timers[1].runningSince = Date().addingTimeInterval(-10)
         model.persist()
@@ -361,26 +367,16 @@ Task { @MainActor in
         print("PASS: older hidden running timers are paused without losing elapsed time on load")
 
         reset()
-        let before = Secrets.read(account: "clientId")
         let savedAuth = AppSupport.dir.appendingPathComponent("saved-auth.json")
         try FileManager.default.moveItem(at: authURL, to: savedAuth)
         try FileManager.default.createDirectory(at: authURL, withIntermediateDirectories: false)
         do {
-            try await FreshBooks.shared.applyCredentials(id: "changed-client", secret: "changed-secret")
-            preconditionFailure("Credential writes must report failure")
-        } catch { precondition(Secrets.read(account: "clientId") == before) }
-        do {
-            try Secrets.setTokens(access: "new-access", refresh: "new-refresh", expiry: Date().addingTimeInterval(43200))
-            preconditionFailure("Rotated-token writes must report failure")
-        } catch { precondition(Secrets.refresh == "new-refresh", "Keep rotated tokens recoverable in memory") }
-        await model.push()
-        precondition(RegressionNetwork.paths.isEmpty && model.live.accumulated == 600)
+            _ = try await Freshbos.shared.connect(server: "books.example.com", token: "fbos_changed")
+            preconditionFailure("Connection writes must report failure")
+        } catch { precondition(Secrets.token == "fbos_check" && error.localizedDescription.contains("Couldn't save")) }
         try FileManager.default.moveItem(at: authURL, to: AppSupport.dir.appendingPathComponent("auth-blocker"))
         try FileManager.default.moveItem(at: savedAuth, to: authURL)
-        try Secrets.savePendingTokens()
-        let saved = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: authURL))
-        precondition(saved["refresh"] == "new-refresh" && saved["clientId"] == before)
-        print("PASS: credential failures surface; rotated tokens can be saved on retry")
+        print("PASS: a failed connection write surfaces and keeps the working token")
 
         reset()
         let savedState = AppSupport.dir.appendingPathComponent("saved-state.json")
@@ -444,49 +440,52 @@ Task { @MainActor in
         }
         print("PASS: running submissions retain request time on success and the entire clock on failure")
 
-        for (status, error) in [(400, "invalid_grant"), (500, "server_error"), (500, "invalid_grant"), (400, "invalid_request")] {
-            reset()
-            try Secrets.setTokens(access: "check-access", refresh: "check-refresh", expiry: Date().addingTimeInterval(86400))
-            model.loggedIn = true
-            RegressionNetwork.configure(unauthorized: 1, tokenStatus: status, tokenError: error)
-            await model.push()
-            precondition(RegressionNetwork.paths.filter { $0.hasSuffix("/token") }.count == 1)
-            precondition(model.live.accumulated == 600 && model.pushLog.allSatisfy { $0.error != nil })
-            let stored = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: authURL))
-            if status == 400 && error == "invalid_grant" {
-                precondition(!model.loggedIn && !AppModel().loggedIn && stored["access"] == nil && stored["refresh"] == nil)
-                precondition(stored["clientId"] == "check-client" && stored["clientSecret"] == "check-secret")
-            } else {
-                precondition(model.loggedIn && stored["refresh"] == "check-refresh")
-            }
+        reset()
+        for (token, authenticated) in [("no-prefix", true), ("fbos_refused", false)] {
+            RegressionNetwork.configure(); RegressionNetwork.authenticated = authenticated
+            do {
+                _ = try await Freshbos.shared.connect(server: "https://books.example.com", token: token)
+                preconditionFailure("A bad token must not connect")
+            } catch { precondition(Secrets.token == "fbos_check") }
+            precondition(RegressionNetwork.paths == (authenticated ? [] : ["/api/auth/session"]), "Malformed tokens never reach the network")
         }
-        print("PASS: only invalid_grant clears tokens, persists sign-out, and retains app credentials/time")
+        RegressionNetwork.configure()
+        try Secrets.update(["catalogReady": "true", "businessName": nil])
+        let name = try await Freshbos.shared.connect(server: " https://Books.Example.com/settings/mcp ", token: " fbos_new\n")
+        precondition(name == "Test business" && RegressionNetwork.authorizations == ["Bearer fbos_new"])
+        precondition(Secrets.token == "fbos_new" && Secrets.read(account: "server") == "https://books.example.com")
+        precondition(Secrets.read(account: "businessName") == "Test business" && Secrets.read(account: "catalogReady") == nil,
+                     "A new connection must pull before pushing")
+        try Secrets.update(["token": "fbos_check", "catalogReady": "true"])
+        print("PASS: connect sends the token to the typed address only, rejects malformed or refused tokens, and requires a fresh Pull")
 
-        reset(); RegressionNetwork.configure(delay: 0.2)
-        async let refreshOne: Void = FreshBooks.shared.refresh()
-        async let refreshTwo: Void = FreshBooks.shared.refresh()
-        _ = try await (refreshOne, refreshTwo)
-        precondition(RegressionNetwork.paths.filter { $0.hasSuffix("/token") }.count == 1)
-        let authorization = try await FreshBooks.shared.authorizeURL(state: "check-state")
-        precondition(URLComponents(url: authorization, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "state", value: "check-state")) == true)
-        print("PASS: concurrent callers share one JSON refresh; authorization includes state")
-
-        let callback = LoopbackOAuth()
-        var receivedCodes: [String] = []
-        callback.onCode = { receivedCodes.append($0) }
-        try await callback.start(state: "callback-state", port: .any)
-        let port = callback.boundPort!.rawValue
-        precondition(callback.pastedCode(from: "https://127.0.0.1:8744/oauth?code=manual&state=callback-state") == "manual")
-        precondition(callback.pastedCode(from: "https://127.0.0.1:8744/oauth?code=manual&state=wrong") == nil)
-        let local = URLSession(configuration: .ephemeral)
-        let (_, badResponse) = try await local.data(from: URL(string: "http://127.0.0.1:\(port)/oauth?code=bad&state=wrong")!)
-        precondition((badResponse as? HTTPURLResponse)?.statusCode == 400 && receivedCodes.isEmpty)
-        let (body, goodResponse) = try await local.data(from: URL(string: "http://127.0.0.1:\(port)/oauth?code=accepted&state=callback-state")!)
-        precondition((goodResponse as? HTTPURLResponse)?.statusCode == 200 && receivedCodes == ["accepted"])
-        precondition(String(decoding: body, as: UTF8.self).contains("Authorization received"))
-        precondition(callback.boundPort == nil && callback.pastedCode(from: "https://127.0.0.1:8744/oauth?code=replay&state=callback-state") == nil)
-        local.invalidateAndCancel()
-        print("PASS: real loopback HTTP rejects bad state, accepts one callback, and sends its full response")
+        reset(); model.live.serviceId = 5
+        var pushedDraft = a; pushedDraft.note = "Pushed earlier"; pushedDraft.serviceId = 5
+        model.lastPushed = pushedDraft
+        model.pushLog = [PushRecord(at: Date(), seconds: 600, clientId: 1, projectId: 10, serviceId: 5, note: "Pushed earlier")]
+        try await model.connect(server: "books.example.com", token: "fbos_check")
+        precondition(model.timers.map(\.projectId) == [10, 11] && model.live.serviceId == 5 && model.pullError == nil,
+                     "Reconnecting to the same Freshbos keeps the picks")
+        precondition(model.lastPushed?.projectId == 10 && model.lastPushed?.serviceId == 5 && model.pushLog[0].projectId == 10)
+        model.removeTimer(model.timers[1])
+        RegressionNetwork.configure()
+        try await model.connect(server: "https://other.example.com", token: "fbos_other")
+        model.undo()
+        precondition(model.timers.allSatisfy { $0.clientId == nil && $0.projectId == nil && $0.serviceId == nil },
+                     "Another Freshbos reuses the same IDs for other records: picks must go, Undo's copy included")
+        precondition(model.lastPushed?.projectId == nil && model.lastPushed?.clientId == nil && model.lastPushed?.serviceId == nil &&
+                     model.pushLog.allSatisfy { $0.clientId == nil && $0.projectId == nil && $0.serviceId == nil })
+        precondition(model.lastPushed?.note == "Pushed earlier" && model.lastPushed?.accumulated == 600 &&
+                     model.pushLog.count == 1 && model.pushLog[0].seconds == 600 && model.pushLog[0].note == "Pushed earlier",
+                     "Only the picks go: the last push and the push history keep their time and notes")
+        precondition(model.today.seconds == 600, "Today's total still counts the earlier push")
+        precondition(Set(model.timers.map(\.accumulated)) == [600, 1200] && model.timers.contains { $0.note == a.note })
+        precondition(AppSupport.loadState()?.live.projectId == nil && model.catalog.projects.map(\.id) == [10])
+        precondition(RegressionNetwork.authorizations.allSatisfy { $0 == "Bearer fbos_other" })
+        model.resetKeepingLastPush()
+        precondition(model.live.clientId == nil && model.live.projectId == nil, "New Timer from Last Push must not bring old picks back")
+        try Secrets.update(["server": "https://books.example.com", "token": "fbos_check", "catalogReady": "true"])
+        print("PASS: connecting to a different Freshbos clears client/project/service picks and keeps time and notes")
 
         reset(); model.removeTimer(model.live)
         try await Task.sleep(nanoseconds: 12_100_000_000)

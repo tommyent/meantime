@@ -70,13 +70,13 @@ struct Catalog: Codable {
 }
 
 /// One successful push, kept locally so the window can show today's totals.
-/// One push attempt. `seconds` is what FreshBooks saved (0 on failure); the rest is the debugging trail.
+/// One push attempt. `seconds` is what Freshbos saved (0 on failure); the rest is the debugging trail.
 struct PushRecord: Codable, Equatable {
     var at: Date
     var seconds: TimeInterval
     var clientId: Int?
     var projectId: Int?
-    var entryId: Int?          // FreshBooks time_entry id, to match against the web UI
+    var entryId: Int?          // Freshbos time entry id, to match against the web UI
     var requested: TimeInterval?
     var serviceId: Int?
     var note: String?
@@ -133,7 +133,7 @@ func timeUnitValue(_ digits: String, current: Int, upperBound: Int) -> Int {
     return parsed == current ? current : min(parsed, upperBound)
 }
 
-/// Round for billing. 0 follows FreshBooks' nearest whole minute; otherwise 15 or 30.
+/// Round for billing. 0 is the nearest whole minute; otherwise 15 or 30.
 /// nearest: any time under half an increment still bills one, so a real stint never pushes zero.
 /// up: always the next increment. down: floor — under one increment becomes 0 (refused at push).
 func roundForPush(_ t: TimeInterval, incrementMinutes: Int, direction: RoundDirection) -> TimeInterval {
@@ -156,7 +156,7 @@ struct IdlePrompt: Equatable {
     var idleMinutes: Int
 }
 
-/// started_at for the FreshBooks entry: (now − duration) if that lands on the entry's
+/// started_at for the Freshbos entry: (now − duration) if that lands on the entry's
 /// calendar day; otherwise 09:00 local on the entry's day so it never spills to yesterday.
 func startedAt(entryDate: Date, duration: TimeInterval, now: Date, calendar: Calendar = .current) -> Date {
     let candidate = now.addingTimeInterval(-duration)
@@ -172,9 +172,11 @@ func todayTotal(_ log: [PushRecord], on day: Date, calendar: Calendar = .current
     return (todays.reduce(0) { $0 + $1.seconds }, todays.count)
 }
 
-/// Seconds pushed on `day` for one client/project pair (recents rows).
+/// Seconds pushed on `day` for one client/project pair (recents rows). Every push has a project,
+/// so a timer without one has pushed nothing (records whose picks were dropped on a Freshbos switch included).
 func todayTotal(_ log: [PushRecord], on day: Date, clientId: Int?, projectId: Int?, calendar: Calendar = .current) -> TimeInterval {
-    log.filter { $0.error == nil && calendar.isDate($0.at, inSameDayAs: day) && $0.clientId == clientId && $0.projectId == projectId }
+    guard projectId != nil else { return 0 }
+    return log.filter { $0.error == nil && calendar.isDate($0.at, inSameDayAs: day) && $0.clientId == clientId && $0.projectId == projectId }
         .reduce(0) { $0 + $1.seconds }
 }
 
