@@ -89,9 +89,14 @@ enum RoundDirection: String, Codable, CaseIterable {
     case nearest, up, down
 }
 
-/// How the full window looks; the menu bar panel is always glass.
-enum WindowLook: String, Codable, CaseIterable {
+/// How the full window and the menu bar panel look.
+enum Theme: String, Codable, CaseIterable {
     case glass, solid
+}
+
+/// Light or dark: follow the Mac (system) or always one.
+enum ColorMode: String, Codable, CaseIterable {
+    case system, light, dark
 }
 
 struct PersistedState: Codable {
@@ -106,7 +111,8 @@ struct PersistedState: Codable {
     var roundDirection: RoundDirection?
     var pushLog: [PushRecord]?
     var currentIndex: Int?   // position of `live` in the unified list; recents = the other rows
-    var windowLook: WindowLook?
+    var theme: Theme?
+    var colorMode: ColorMode?
 }
 
 // MARK: - Pure time math

@@ -73,13 +73,21 @@ struct SettingsView: View {
             Divider()
             Text("Appearance").font(.headline)
 
-            Picker("Full window", selection: $model.windowLook) {
-                Text("Glass").tag(WindowLook.glass)
-                Text("Solid").tag(WindowLook.solid)
+            Picker("Theme", selection: $model.theme) {
+                Text("Glass").tag(Theme.glass)
+                Text("Solid").tag(Theme.solid)
             }
             .pickerStyle(.segmented)
-            .onChange(of: model.windowLook) { _, _ in model.persist() }
-            Text("The menu bar panel is always glass.")
+            .onChange(of: model.theme) { _, _ in model.persist() }
+
+            Picker("Mode", selection: $model.colorMode) {
+                Text("System").tag(ColorMode.system)
+                Text("Light").tag(ColorMode.light)
+                Text("Dark").tag(ColorMode.dark)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: model.colorMode) { _, _ in model.persist() }
+            Text("Theme covers the window and the menu bar panel. System follows your Mac's light or dark setting.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

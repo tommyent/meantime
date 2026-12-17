@@ -31,11 +31,11 @@ final class MenuBarPopover: NSPopover {
     }
 }
 
-/// The full window's content: the SwiftUI view bare (Solid) or inside Liquid Glass like the panel (Glass).
+/// The full window's content: the SwiftUI view bare (Solid) or inside Liquid Glass like the panel's (Glass).
 @MainActor
 final class WindowContentController: NSViewController {
     let hosting: NSView
-    private(set) var look: WindowLook?
+    private(set) var look: Theme?
 
     init(hosting: NSView) {
         self.hosting = hosting
@@ -48,7 +48,7 @@ final class WindowContentController: NSViewController {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 480, height: 560))
     }
 
-    func apply(_ newLook: WindowLook) {
+    func apply(_ newLook: Theme) {
         guard newLook != look else { return }
         look = newLook
         let top: NSView
@@ -61,9 +61,16 @@ final class WindowContentController: NSViewController {
             top = hosting
         }
         view.subviews.forEach { $0.removeFromSuperview() }
-        top.frame = view.bounds
-        top.autoresizingMask = [.width, .height]
         view.addSubview(top)
+        // Pin with constraints: NSGlassEffectView turns off its content's autoresizing and leaves it off, so in
+        // Solid a frame set here went stale when the window resized and the content slid under the title bar.
+        top.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            top.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            top.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            top.topAnchor.constraint(equalTo: view.topAnchor),
+            top.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
         guard let w = view.window else { return }
         let glass = newLook == .glass
         let frame = w.frame // switching looks changes the title bar style, which would resize the window
@@ -84,7 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var statusMenu: NSMenu!
     private(set) var popover: NSPopover!
     private var window: NSWindow?
-    private var windowLookObserver: AnyCancellable?
+    private var themeObserver: AnyCancellable?
+    private var colorModeObserver: AnyCancellable?
     private let hotKey = HotKey()
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
@@ -98,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task { @MainActor in
             refreshStatus()
+            colorModeObserver = model.$colorMode.sink { mode in self.applyColorMode(mode) }
             do { try hotKey.register(keyCode: model.hotKeyCode, modifiers: model.hotKeyModifiers) }
             catch { model.hotKeyError = error.localizedDescription }
         }
@@ -161,6 +170,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor
+    private func applyColorMode(_ mode: ColorMode) {
+        let appearance: NSAppearance? = switch mode {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+        NSApp.appearance = appearance
+        popover?.appearance = appearance // nil (System): the panel follows the menu bar, as before
+    }
+
+    @MainActor
     func showPanel() {
         guard let button = statusItem?.button, button.window != nil else { return }
         let panelView = MainView(
@@ -172,8 +192,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ).environmentObject(model)
         let hosting = NSHostingController(rootView: panelView)
         hosting.sizingOptions = []
+        // Solid: the content reaches into the popover's glass margin, so its opaque background covers that too, and
+        // the size grows by the margin to keep 480 × 560 for the content inside it.
+        let solid = model.theme == .solid
+        let margin: CGFloat = solid ? 13 : 0 // shortcut: AppKit's popover margin as measured on macOS 26; re-measure if a macOS changes it
+        let size = NSSize(width: 480 + 2 * margin, height: 560 + 2 * margin)
+        hosting.view.setFrameSize(size) // a full-size popover takes its size from this view, and collapsed without it
+        popover.hasFullSizeContent = solid
         popover.contentViewController = hosting
-        popover.contentSize = NSSize(width: 480, height: 560)
+        popover.contentSize = size
 
         // Show the popover on the current Space first so activating doesn't drag the user to an
         // already-open full window on another Space, while staying .accessory (no Dock icon).
@@ -311,8 +338,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             w.isReleasedWhenClosed = false
             w.delegate = self
             window = w
-            content.apply(model.windowLook)
-            windowLookObserver = model.$windowLook.dropFirst().sink { [weak content] look in content?.apply(look) }
+            content.apply(model.theme)
+            themeObserver = model.$theme.dropFirst().sink { [weak content] look in content?.apply(look) }
         }
         let opening = window?.isVisible != true
         if stealFocus {

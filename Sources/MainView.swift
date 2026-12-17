@@ -71,6 +71,12 @@ struct MainView: View {
                     }
                 }
                 .frame(width: 480, height: 560)
+                .background {
+                    // Solid: an opaque window background over the popover's glass, which AppKit always draws.
+                    if model.theme == .solid {
+                        Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
+                    }
+                }
                 .onExitCommand {
                     if editingNotes {
                         editingNotes = false
