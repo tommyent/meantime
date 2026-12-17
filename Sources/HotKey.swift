@@ -53,6 +53,11 @@ final class HotKey {
         return m
     }
 
+    /// The key as printed on the keycap: charactersIgnoringModifiers keeps Shift, which turns ⇧7 into "&".
+    static func keyName(_ event: NSEvent) -> String {
+        event.characters(byApplyingModifiers: []) ?? event.charactersIgnoringModifiers ?? "?"
+    }
+
     static func label(modifiers: UInt32, key: String) -> String {
         var s = ""
         if modifiers & control != 0 { s += "⌃" }

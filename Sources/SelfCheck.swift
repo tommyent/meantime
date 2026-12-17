@@ -163,6 +163,13 @@ func runSelfCheck() {
     // Hotkey labels
     precondition(HotKey.label(modifiers: HotKey.cmd | HotKey.option | HotKey.control, key: "t") == "⌃⌥⌘T")
     precondition(HotKey.label(modifiers: HotKey.cmd | HotKey.shift, key: "p") == "⇧⌘P")
+    // ⇧⌘7 (kVK_ANSI_7) is named by its keycap, not the shifted "&".
+    if let shifted = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.shift, .command], timestamp: 0,
+                                      windowNumber: 0, context: nil, characters: "&", charactersIgnoringModifiers: "&",
+                                      isARepeat: false, keyCode: 26) {
+        precondition(HotKey.label(modifiers: HotKey.cmd | HotKey.shift, key: HotKey.keyName(shifted)) == "⇧⌘7",
+                     "shifted digit label: \(HotKey.keyName(shifted))")
+    }
     for (key, name) in [("\u{f700}", "↑"), ("\u{f701}", "↓"), ("\u{f702}", "←"), ("\u{f703}", "→"),
                         ("\u{f704}", "F1"), ("\u{f70f}", "F12"), ("\u{f726}", "F35"), ("\t", "⇥"), (" ", "Space")] {
         precondition(HotKey.label(modifiers: HotKey.control, key: key) == "⌃" + name)
