@@ -361,12 +361,10 @@ struct MainView: View {
             ))
             .toggleStyle(.switch)
             .controlSize(.small)
-            DatePicker("Entry date", selection: Binding(
+            EntryDatePicker(date: Binding(
                 get: { model.live.entryDate },
                 set: { model.live.entryDate = $0; model.live.customEntryDate = true; model.persist() }
-            ), in: ...Date(), displayedComponents: .date)
-            .labelsHidden()
-            .datePickerStyle(.compact)
+            ))
             .fixedSize()
         }
         .font(.callout)
@@ -672,6 +670,40 @@ struct ClientProjectPicker: View {
 // MARK: - Notes
 
 /// A one-line pill on the window; the full editor pops out above it (or replaces the panel body).
+/// The entry date as text and arrows with no box, as AppKit draws a date picker inside the window's glass. SwiftUI's
+/// DatePicker has no setting for its box, and the panel's content sits beside the popover's glass, where it drew one.
+struct EntryDatePicker: NSViewRepresentable {
+    @Binding var date: Date
+
+    func makeNSView(context: Context) -> NSDatePicker {
+        let picker = NSDatePicker()
+        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerElements = .yearMonthDay
+        picker.isBezeled = false
+        picker.isBordered = false
+        picker.drawsBackground = false
+        picker.presentsCalendarOverlay = true // a click shows the calendar, as SwiftUI's compact style did
+        picker.setAccessibilityLabel("Entry date")
+        picker.target = context.coordinator
+        picker.action = #selector(Coordinator.changed(_:))
+        return picker
+    }
+
+    func updateNSView(_ picker: NSDatePicker, context: Context) {
+        context.coordinator.date = $date
+        picker.maxDate = Date() // no future entry dates
+        if picker.dateValue != date { picker.dateValue = date }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(date: $date) }
+
+    final class Coordinator: NSObject {
+        var date: Binding<Date>
+        init(date: Binding<Date>) { self.date = date }
+        @objc func changed(_ sender: NSDatePicker) { date.wrappedValue = sender.dateValue }
+    }
+}
+
 struct NotesField: View {
     @EnvironmentObject var model: AppModel
     @Binding var editing: Bool
