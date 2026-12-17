@@ -89,6 +89,8 @@ func runSelfCheck() {
     precondition(total.seconds == 3300 && total.entries == 3, "today total skips other days")
     precondition(todayTotal(log, on: now, clientId: 1, projectId: 10) == 2700, "per-project today total")
     precondition(todayTotal(log, on: now, clientId: 3, projectId: 30) == 0)
+    precondition(todayTotal([PushRecord(at: now, seconds: 600)], on: now, clientId: nil, projectId: nil) == 0,
+                 "an unassigned timer shows nothing pushed, even beside records with no project")
 
     // Error tidying
     precondition(FBError.tidy(#"{"message":"boom"}"#) == "boom")

@@ -460,7 +460,9 @@ Task { @MainActor in
         print("PASS: connect sends the token to the typed address only, rejects malformed or refused tokens, and requires a fresh Pull")
 
         reset(); model.live.serviceId = 5
-        model.lastPushed = a; model.pushLog = [PushRecord(at: Date(), seconds: 600, clientId: 1, projectId: 10, serviceId: 5)]
+        var pushedDraft = a; pushedDraft.note = "Pushed earlier"
+        model.lastPushed = pushedDraft
+        model.pushLog = [PushRecord(at: Date(), seconds: 600, clientId: 1, projectId: 10, serviceId: 5, note: "Pushed earlier")]
         try await model.connect(server: "books.example.com", token: "fbos_check")
         precondition(model.timers.map(\.projectId) == [10, 11] && model.live.serviceId == 5 && model.pullError == nil,
                      "Reconnecting to the same Freshbos keeps the picks")
@@ -473,6 +475,10 @@ Task { @MainActor in
                      "Another Freshbos reuses the same IDs for other records: picks must go, Undo's copy included")
         precondition(model.lastPushed?.projectId == nil && model.lastPushed?.clientId == nil &&
                      model.pushLog.allSatisfy { $0.clientId == nil && $0.projectId == nil && $0.serviceId == nil })
+        precondition(model.lastPushed?.note == "Pushed earlier" && model.lastPushed?.accumulated == 600 &&
+                     model.pushLog.count == 1 && model.pushLog[0].seconds == 600 && model.pushLog[0].note == "Pushed earlier",
+                     "Only the picks go: the last push and the push history keep their time and notes")
+        precondition(model.today.seconds == 600, "Today's total still counts the earlier push")
         precondition(Set(model.timers.map(\.accumulated)) == [600, 1200] && model.timers.contains { $0.note == a.note })
         precondition(AppSupport.loadState()?.live.projectId == nil && model.catalog.projects.map(\.id) == [10])
         precondition(RegressionNetwork.authorizations.allSatisfy { $0 == "Bearer fbos_other" })

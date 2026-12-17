@@ -172,9 +172,11 @@ func todayTotal(_ log: [PushRecord], on day: Date, calendar: Calendar = .current
     return (todays.reduce(0) { $0 + $1.seconds }, todays.count)
 }
 
-/// Seconds pushed on `day` for one client/project pair (recents rows).
+/// Seconds pushed on `day` for one client/project pair (recents rows). Every push has a project,
+/// so a timer without one has pushed nothing (records whose picks were dropped on a Freshbos switch included).
 func todayTotal(_ log: [PushRecord], on day: Date, clientId: Int?, projectId: Int?, calendar: Calendar = .current) -> TimeInterval {
-    log.filter { $0.error == nil && calendar.isDate($0.at, inSameDayAs: day) && $0.clientId == clientId && $0.projectId == projectId }
+    guard projectId != nil else { return 0 }
+    return log.filter { $0.error == nil && calendar.isDate($0.at, inSameDayAs: day) && $0.clientId == clientId && $0.projectId == projectId }
         .reduce(0) { $0 + $1.seconds }
 }
 
