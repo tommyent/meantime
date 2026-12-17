@@ -109,6 +109,7 @@ struct SettingsView: View {
         }
         .padding(20)
         .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true) // the sheet otherwise cuts its help text to one line with "…"
         .onAppear {
             model.refreshLoginItem()
             server = Secrets.read(account: "server") ?? ""
