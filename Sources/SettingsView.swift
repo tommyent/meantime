@@ -70,6 +70,27 @@ struct SettingsView: View {
                 Text(error).font(.callout).foregroundStyle(.red)
             }
 
+            Divider()
+            Text("Appearance").font(.headline)
+
+            Picker("Theme", selection: $model.theme) {
+                Text("Glass").tag(Theme.glass)
+                Text("Solid").tag(Theme.solid)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: model.theme) { _, _ in model.persist() }
+
+            Picker("Mode", selection: $model.colorMode) {
+                Text("System").tag(ColorMode.system)
+                Text("Light").tag(ColorMode.light)
+                Text("Dark").tag(ColorMode.dark)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: model.colorMode) { _, _ in model.persist() }
+            Text("Theme covers the window and the menu bar panel. System follows your Mac's light or dark setting.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             if let banner {
                 GroupBox {
                 Text(banner)

@@ -8,7 +8,10 @@ python3 Tests/check.py
 
 APP="build/Meantime.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/Meantime" "$APP/Contents/MacOS/"
+# A new file moved into place, never a write into the old one: a copy running from this bundle keeps its own file
+# (vtool and codesign below also write new files). A rebuild that overwrote it killed a running Meantime.
+cp "$(swift build -c release --show-bin-path)/Meantime" "$APP/Contents/MacOS/Meantime.new"
+mv -f "$APP/Contents/MacOS/Meantime.new" "$APP/Contents/MacOS/Meantime"
 cp Info.plist "$APP/Contents/"
 # Compile Liquid Glass layers and the fallback ICNS from the same artwork.
 xcrun actool "$PWD/AppIcon.icon" --compile "$PWD/$APP/Contents/Resources" \
