@@ -1,0 +1,17 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Meantime</title>
+        <item>
+            <title>0.5.0</title>
+            <pubDate>Thu, 17 Dec 2026 10:31:18 -0500</pubDate>
+            <link>https://tommyent.github.io/meantime/</link>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>0.5.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <sparkle:releaseNotesLink>https://tommyent.github.io/meantime/notes/Meantime-0.5.0.md</sparkle:releaseNotesLink>
+            <enclosure url="https://github.com/tommyent/meantime/releases/download/v0.5.0/Meantime-0.5.0.dmg" length="5224785" type="application/octet-stream" sparkle:edSignature="gVwlF29O7rgNYPNL2sLDnimD+0fNy2jL4gSVge/HE6vulqlq+GpO6z9oDQqsHQiVUcFlqVFtuYeJk2yHDxaxAw=="/>
+        </item>
+    </channel>
+</rss>
