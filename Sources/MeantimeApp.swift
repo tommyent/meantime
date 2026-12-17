@@ -261,10 +261,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             w.delegate = self
             window = w
         }
+        let opening = window?.isVisible != true
         if stealFocus {
             window?.makeKeyAndOrderFront(nil)
         } else {
             window?.orderFrontRegardless()
+        }
+        if opening, let w = window {
+            // Open with no field focused, as the panel does: AppKit focuses the hours field on every open,
+            // which empties to its gray placeholder "0" and draws it clipped behind the colon.
+            w.makeFirstResponder(w.contentViewController?.view)
         }
         if openSettings {
             // Defer one turn so a freshly created window is onscreen before .sheet flips false → true.
