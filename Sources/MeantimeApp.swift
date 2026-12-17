@@ -109,8 +109,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             refreshStatus()
             colorModeObserver = model.$colorMode.sink { mode in self.applyColorMode(mode) }
-            do { try hotKey.register(keyCode: model.hotKeyCode, modifiers: model.hotKeyModifiers) }
-            catch { model.hotKeyError = error.localizedDescription }
+            if model.hasHotKey {
+                do { try hotKey.register(keyCode: model.hotKeyCode, modifiers: model.hotKeyModifiers) }
+                catch { model.hotKeyError = error.localizedDescription }
+            }
         }
 
         hotKey.onPress = { [weak self] in
@@ -315,6 +317,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.hotKeyCode = keyCode
         model.hotKeyModifiers = modifiers
         model.hotKeyLabel = label
+        model.hotKeyError = nil
+        model.persist()
+    }
+
+    @MainActor
+    func clearHotKey() {
+        hotKey.unregister()
+        model.hotKeyCode = 0
+        model.hotKeyModifiers = 0
+        model.hotKeyLabel = ""
         model.hotKeyError = nil
         model.persist()
     }

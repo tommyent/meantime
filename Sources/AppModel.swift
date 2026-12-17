@@ -34,6 +34,8 @@ final class AppModel: ObservableObject {
     var hotKeyCode: UInt32
     var hotKeyModifiers: UInt32
     @Published var hotKeyError: String?
+    /// Modifiers 0 means no shortcut: a recorded one always has ⌘, ⌃ or ⌥.
+    var hasHotKey: Bool { hotKeyModifiers != 0 }
     @Published var launchAtLogin = false
     @Published var loginItemError: String?
 
@@ -78,9 +80,10 @@ final class AppModel: ObservableObject {
         roundDirection = s?.roundDirection ?? .nearest
         theme = s?.theme ?? .glass
         colorMode = s?.colorMode ?? .system
-        hotKeyCode = s?.hotKeyCode ?? 0x2E // M
-        hotKeyModifiers = s?.hotKeyModifiers ?? (HotKey.cmd | HotKey.option | HotKey.control)
-        let savedKey = String((s?.hotKeyLabel ?? "M").drop(while: { "⌃⌥⇧⌘".contains($0) }))
+        // No shortcut until one is recorded: a default can take another app's (⌃⌥⌘M took Sukusho's Maximize).
+        hotKeyCode = s?.hotKeyCode ?? 0
+        hotKeyModifiers = s?.hotKeyModifiers ?? 0
+        let savedKey = String((s?.hotKeyLabel ?? (s == nil ? "" : "M")).drop(while: { "⌃⌥⇧⌘".contains($0) }))
         hotKeyLabel = HotKey.label(modifiers: hotKeyModifiers, key: savedKey)
         let authenticated = Secrets.token != nil
         loggedIn = authenticated

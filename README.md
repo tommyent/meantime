@@ -13,7 +13,7 @@ macOS 26 or later, Apple silicon.
 ## What it does
 
 - Run one timer per task, each with a client, project, optional service and notes. Switching to another timer pauses the running one.
-- Start and pause the current timer from anywhere with a global shortcut (⌃⌥⌘M by default, changeable in Settings).
+- Start and pause the current timer from anywhere with a global shortcut you set in Settings.
 - Push a timer's time to Freshbos as a time entry, optionally rounded to 15 or 30 minutes (up, down or to the nearest).
 - Get a warning when you've been idle with a timer running, and remove the idle time.
 - See what you've pushed today under the title.

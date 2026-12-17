@@ -96,12 +96,20 @@ struct SettingsView: View {
 
             HStack {
                 Text("Toggle shortcut:")
-                Text(model.hotKeyLabel)
-                    .font(.system(.body, design: .monospaced))
-                Button(recordingShortcut ? "Press keys… (Esc cancels)" : "Change") {
+                if model.hasHotKey {
+                    Text(model.hotKeyLabel)
+                        .font(.system(.body, design: .monospaced))
+                } else {
+                    Text("None").foregroundStyle(.secondary)
+                }
+                Button(recordingShortcut ? "Press keys… (Esc cancels)" : (model.hasHotKey ? "Change" : "Set")) {
                     recordingShortcut ? stopRecordingShortcut() : startRecordingShortcut()
                 }
                 .controlSize(.small)
+                if model.hasHotKey && !recordingShortcut {
+                    Button("Clear") { AppDelegate.shared?.clearHotKey() }
+                        .controlSize(.small)
+                }
             }
 
             if let error = model.hotKeyError {
@@ -238,7 +246,7 @@ struct SettingsView: View {
                 do {
                     guard let delegate = AppDelegate.shared else { throw FBError.message("Meantime's shortcut handler isn't available. Reopen Meantime.") }
                     try delegate.changeHotKey(keyCode: UInt32(event.keyCode), modifiers: mods,
-                                              label: HotKey.label(modifiers: mods, key: event.charactersIgnoringModifiers ?? "?"))
+                                              label: HotKey.label(modifiers: mods, key: HotKey.keyName(event)))
                 } catch {
                     model.hotKeyError = error.localizedDescription
                 }
