@@ -72,6 +72,13 @@ NOTES="docs/notes/$NAME-$VERSION.md"
 # An update signed with any other key would be refused by every installed copy
 [[ "$("$SPARKLE_BIN/generate_keys" --account "$KEY_ACCOUNT" -p)" == "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$PLIST")" ]] \
     || fail "SUPublicEDKey in Info.plist is not the public half of the Keychain's $KEY_ACCOUNT key"
+# Sparkle offers a build only to copies with a lower CFBundleVersion: it must be above every one already published
+[[ "$BUILD" == <-> ]] || fail "CFBundleVersion should be a whole number, and is $BUILD"
+PUBLISHED=()
+[[ -f docs/appcast.xml ]] && PUBLISHED=(${(f)"$(sed -n 's|.*<sparkle:version>\(.*\)</sparkle:version>.*|\1|p' docs/appcast.xml)"})
+for b in $PUBLISHED; do
+    (( BUILD > b )) || fail "CFBundleVersion $BUILD is not above build $b in docs/appcast.xml: installed copies would see no update"
+done
 
 # Nested code first, deepest first (zsh's od) and without --deep, each keeping its own entitlements
 # (Sparkle's Downloader.xpc has some); then the app with its own.

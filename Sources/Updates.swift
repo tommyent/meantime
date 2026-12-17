@@ -8,6 +8,8 @@ import Sparkle
 final class Updates: NSObject, SPUStandardUserDriverDelegate {
     static let shared = Updates()
     private var controller: SPUStandardUpdaterController?
+    /// From an update alert until its session ends: Meantime keeps its Dock icon meanwhile, window or not.
+    private(set) var isShowingUpdate = false
 
     /// Starts Sparkle in the app bundle only: a bare binary from `swift build` has no feed or key.
     func start() {
@@ -29,6 +31,7 @@ final class Updates: NSObject, SPUStandardUserDriverDelegate {
 
     func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem,
                                                    state: SPUUserUpdateState) {
+        isShowingUpdate = true
         NSApp.setActivationPolicy(.regular)
         if !state.userInitiated { NSApp.dockTile.badgeLabel = "1" }
     }
@@ -38,6 +41,7 @@ final class Updates: NSObject, SPUStandardUserDriverDelegate {
     }
 
     func standardUserDriverWillFinishUpdateSession() {
+        isShowingUpdate = false
         // The timer window keeps its Dock icon; closing it puts Meantime back in the background (AppDelegate).
         if !(AppDelegate.shared?.isWindowVisible ?? false) { NSApp.setActivationPolicy(.accessory) }
     }

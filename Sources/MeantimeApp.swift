@@ -471,6 +471,7 @@ extension AppDelegate: NSPopoverDelegate {
 
 extension AppDelegate: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        // While an update alert is up, Updates puts Meantime back in the background when its session ends
+        if !Updates.shared.isShowingUpdate { NSApp.setActivationPolicy(.accessory) }
     }
 }

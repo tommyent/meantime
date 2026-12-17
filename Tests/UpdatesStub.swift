@@ -4,6 +4,7 @@ import AppKit
 /// so a test run needs no download. The test apps never start an updater.
 final class Updates {
     static let shared = Updates()
+    var isShowingUpdate: Bool { false }
     func start() {}
     func menuItem() -> NSMenuItem? { nil }
 }
