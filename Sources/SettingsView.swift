@@ -15,7 +15,52 @@ struct SettingsView: View {
     @State private var recordingShortcut = false
     @State private var recordMonitor: Any?
 
+    /// The tallest the scrolling part gets: the screen's usable height less room for the parent window's title bar
+    /// and the footer, so Done stays on a short screen.
+    private var maxFormHeight: CGFloat { (NSScreen.main?.visibleFrame.height ?? 800) - 180 }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                form.padding(20)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: maxFormHeight)
+
+            VStack(alignment: .leading, spacing: 12) {
+                if let banner {
+                    GroupBox {
+                        Text(banner)
+                            .font(.callout)
+                            .foregroundStyle(bannerIsError ? Color.red : Color.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
+                }
+                HStack {
+                    Spacer()
+                    Button("Done") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+            .padding([.horizontal, .bottom], 20)
+        }
+        .frame(width: 520)
+        // Take the form's full height, up to maxFormHeight: unsized, the sheet cuts its help text to one line with "…".
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear {
+            model.refreshLoginItem()
+            server = Secrets.read(account: "server") ?? ""
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.refreshLoginItem() }
+        }
+        .onDisappear {
+            stopRecordingShortcut()
+        }
+    }
+
+    private var form: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Freshbos").font(.headline)
             if model.loggedIn { signedInBlock } else { signInBlock }
@@ -90,35 +135,6 @@ struct SettingsView: View {
             Text("Theme covers the window and the menu bar panel. System follows your Mac's light or dark setting.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-
-            if let banner {
-                GroupBox {
-                Text(banner)
-                    .font(.callout)
-                    .foregroundStyle(bannerIsError ? Color.red : Color.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                }
-            }
-
-            HStack {
-                Spacer()
-                Button("Done") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-            }
-        }
-        .padding(20)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true) // the sheet otherwise cuts its help text to one line with "…"
-        .onAppear {
-            model.refreshLoginItem()
-            server = Secrets.read(account: "server") ?? ""
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.refreshLoginItem() }
-        }
-        .onDisappear {
-            stopRecordingShortcut()
         }
     }
 
