@@ -70,6 +70,19 @@ struct SettingsView: View {
                 Text(error).font(.callout).foregroundStyle(.red)
             }
 
+            Divider()
+            Text("Appearance").font(.headline)
+
+            Picker("Full window", selection: $model.windowLook) {
+                Text("Glass").tag(WindowLook.glass)
+                Text("Solid").tag(WindowLook.solid)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: model.windowLook) { _, _ in model.persist() }
+            Text("The menu bar panel is always glass.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             if let banner {
                 GroupBox {
                 Text(banner)

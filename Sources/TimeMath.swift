@@ -89,6 +89,11 @@ enum RoundDirection: String, Codable, CaseIterable {
     case nearest, up, down
 }
 
+/// How the full window looks; the menu bar panel is always glass.
+enum WindowLook: String, Codable, CaseIterable {
+    case glass, solid
+}
+
 struct PersistedState: Codable {
     var live: TimerDraft
     var recents: [TimerDraft]
@@ -101,6 +106,7 @@ struct PersistedState: Codable {
     var roundDirection: RoundDirection?
     var pushLog: [PushRecord]?
     var currentIndex: Int?   // position of `live` in the unified list; recents = the other rows
+    var windowLook: WindowLook?
 }
 
 // MARK: - Pure time math

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 enum StatusItemClickAction: Equatable {
@@ -30,12 +31,60 @@ final class MenuBarPopover: NSPopover {
     }
 }
 
+/// The full window's content: the SwiftUI view bare (Solid) or inside Liquid Glass like the panel (Glass).
+@MainActor
+final class WindowContentController: NSViewController {
+    let hosting: NSView
+    private(set) var look: WindowLook?
+
+    init(hosting: NSView) {
+        self.hosting = hosting
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func loadView() {
+        view = NSView(frame: NSRect(x: 0, y: 0, width: 480, height: 560))
+    }
+
+    func apply(_ newLook: WindowLook) {
+        guard newLook != look else { return }
+        look = newLook
+        let top: NSView
+        if newLook == .glass {
+            let glass = NSGlassEffectView()
+            glass.contentView = hosting // moves the hosting view out of the old container
+            top = glass
+        } else {
+            hosting.removeFromSuperview()
+            top = hosting
+        }
+        view.subviews.forEach { $0.removeFromSuperview() }
+        top.frame = view.bounds
+        top.autoresizingMask = [.width, .height]
+        view.addSubview(top)
+        guard let w = view.window else { return }
+        let glass = newLook == .glass
+        let frame = w.frame // switching looks changes the title bar style, which would resize the window
+        w.isOpaque = !glass
+        w.backgroundColor = glass ? .clear : .windowBackgroundColor
+        w.titlebarAppearsTransparent = glass
+        if glass { w.styleMask.insert(.fullSizeContentView) } else { w.styleMask.remove(.fullSizeContentView) }
+        w.setFrame(frame, display: true)
+        // The SwiftUI minimum (440 × 500) below the title bar, which Glass draws content under.
+        let underTitleBar = w.contentRect(forFrameRect: w.frame).height - w.contentLayoutRect.height
+        w.contentMinSize = NSSize(width: 440, height: 500 + max(0, underTitleBar))
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var shared: AppDelegate?
     private(set) var statusItem: NSStatusItem!
     private(set) var statusMenu: NSMenu!
     private(set) var popover: NSPopover!
     private var window: NSWindow?
+    private var windowLookObserver: AnyCancellable?
     private let hotKey = HotKey()
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
@@ -251,15 +300,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate(ignoringOtherApps: true)
         }
         if window == nil {
-            let hosting = NSHostingController(rootView: MainView().environmentObject(model))
+            let hosting = NSHostingView(rootView: MainView().environmentObject(model))
             hosting.sceneBridgingOptions = [.title, .toolbars] // title carries the "pushed today" subtitle
-            let w = NSWindow(contentViewController: hosting)
+            hosting.sizingOptions = [] // the container sets the window's minimum size
+            let content = WindowContentController(hosting: hosting)
+            let w = NSWindow(contentViewController: content)
             w.title = "Meantime"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             w.setContentSize(NSSize(width: 480, height: 560))
             w.isReleasedWhenClosed = false
             w.delegate = self
             window = w
+            content.apply(model.windowLook)
+            windowLookObserver = model.$windowLook.dropFirst().sink { [weak content] look in content?.apply(look) }
         }
         let opening = window?.isVisible != true
         if stealFocus {
@@ -270,7 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if opening, let w = window {
             // Open with no field focused, as the panel does: AppKit focuses the hours field on every open,
             // which empties to its gray placeholder "0" and draws it clipped behind the colon.
-            w.makeFirstResponder(w.contentViewController?.view)
+            w.makeFirstResponder((w.contentViewController as? WindowContentController)?.hosting)
         }
         if openSettings {
             // Defer one turn so a freshly created window is onscreen before .sheet flips false → true.

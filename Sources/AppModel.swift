@@ -28,6 +28,7 @@ final class AppModel: ObservableObject {
     @Published var idleMinutes: Double  // 0 = idle warning off
     @Published var roundMinutes: Int    // 0 = whole minutes; else 15 / 30
     @Published var roundDirection: RoundDirection
+    @Published var windowLook: WindowLook
     @Published var hotKeyLabel: String
     var hotKeyCode: UInt32
     var hotKeyModifiers: UInt32
@@ -74,6 +75,7 @@ final class AppModel: ObservableObject {
         idleMinutes = s?.idleMinutes ?? 5
         roundMinutes = [0, 15, 30].contains(s?.roundMinutes ?? 0) ? (s?.roundMinutes ?? 0) : 0
         roundDirection = s?.roundDirection ?? .nearest
+        windowLook = s?.windowLook ?? .glass
         hotKeyCode = s?.hotKeyCode ?? 0x2E // M
         hotKeyModifiers = s?.hotKeyModifiers ?? (HotKey.cmd | HotKey.option | HotKey.control)
         let savedKey = String((s?.hotKeyLabel ?? "M").drop(while: { "⌃⌥⇧⌘".contains($0) }))
@@ -161,7 +163,7 @@ final class AppModel: ObservableObject {
                 live: live, recents: timers.filter { $0.id != currentId }, lastPushed: lastPushed,
                 idleMinutes: idleMinutes, hotKeyCode: hotKeyCode, hotKeyModifiers: hotKeyModifiers,
                 hotKeyLabel: hotKeyLabel, roundMinutes: roundMinutes, roundDirection: roundDirection,
-                pushLog: pushLog, currentIndex: currentIndex
+                pushLog: pushLog, currentIndex: currentIndex, windowLook: windowLook
             ))
             persistenceError = nil
             unsavedEntryId = nil
