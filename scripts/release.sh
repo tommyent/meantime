@@ -1,10 +1,13 @@
 #!/bin/zsh
 # Release build of a Mac app shipped outside the App Store: a Developer ID signature with the hardened runtime,
-# a notarized, stapled app inside a notarized, stapled DMG, its checksum and a manifest in .build/release.XXXXXX.
+# a notarized, stapled app inside a notarized, stapled DMG, its checksum, Sparkle's appcast (updates/appcast.xml, for
+# docs/appcast.xml) and a manifest in .build/release.XXXXXX.
 # Fails closed: it exits non-zero unless Apple accepts both submissions and Gatekeeper accepts the app and the DMG.
-# Needs one "Developer ID Application" identity in the Keychain (DEVELOPER_ID picks one when there are several)
-# and a notarytool keychain profile (NOTARY_PROFILE, default "notary").
-# usage: scripts/release.sh [--dry-run]   --dry-run builds, signs and checks, and sends nothing to Apple
+# Needs one "Developer ID Application" identity in the Keychain (DEVELOPER_ID picks one when there are several),
+# a notarytool keychain profile (NOTARY_PROFILE, default "notary"), Sparkle's EdDSA key in the login Keychain and the
+# release notes in docs/notes/Meantime-<version>.md.
+# usage: scripts/release.sh [--dry-run]   --dry-run builds, signs and checks the app, and a DMG and appcast from it that
+#                                         aren't notarized; it sends nothing to Apple
 set -euo pipefail
 # An agent shell's umask 077 makes codesign's, stapler's and hdiutil's files private, and the DMG carries that:
 # other accounts couldn't open the app. Modes aren't sealed by the signature.
@@ -13,13 +16,17 @@ cd "$(dirname "$0")/.."
 
 # --- this project: edit this block ---
 NAME=Meantime                             # Meantime.app with Contents/MacOS/Meantime; Meantime-<version>.dmg
-INPUTS=(Sources Tests Package.swift Info.plist AppIcon.icon build.sh scripts)   # all of it must be committed
+INPUTS=(Sources Tests Package.swift Package.resolved Info.plist AppIcon.icon build.sh scripts docs/notes)   # all committed
 ENTITLEMENTS=                             # none: no camera, microphone, Apple Events or JIT
 NEEDS=()
 build() {                                 # $1: where the built app must end up
     ./build.sh                            # the self-checks and regression tests run here, once
     ditto build/Meantime.app "$1"
 }
+KEY_ACCOUNT=com.tommyent.meantime         # Sparkle's EdDSA key in the login Keychain, kept apart from other apps' keys
+SPARKLE_BIN=.build/artifacts/sparkle/Sparkle/bin
+SITE=https://tommyent.github.io/meantime  # docs/ on main: the appcast (SUFeedURL) and the release notes
+DOWNLOADS=https://github.com/tommyent/meantime/releases/download
 # ---
 
 PROFILE="${NOTARY_PROFILE:-notary}"
@@ -60,6 +67,11 @@ print -r -- "$STAMP" | awk -v sdk="$SDK" -v minos="$MINOS" '
     $1 == "minos" && $2 != minos { bad = 1 }
     END { exit bad || !n }' \
     || fail "the app's binary should name minos $MINOS (LSMinimumSystemVersion) and sdk $SDK, and has: $(print -r -- "$STAMP" | awk '$1 == "minos" || $1 == "sdk" { printf "%s %s; ", $1, $2 }')"
+NOTES="docs/notes/$NAME-$VERSION.md"
+[[ -s "$NOTES" ]] || fail "write the release notes first: $NOTES"
+# An update signed with any other key would be refused by every installed copy
+[[ "$("$SPARKLE_BIN/generate_keys" --account "$KEY_ACCOUNT" -p)" == "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$PLIST")" ]] \
+    || fail "SUPublicEDKey in Info.plist is not the public half of the Keychain's $KEY_ACCOUNT key"
 
 # Nested code first, deepest first (zsh's od) and without --deep, each keeping its own entitlements
 # (Sparkle's Downloader.xpc has some); then the app with its own.
@@ -89,7 +101,36 @@ APP_ENT="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)"
 # Apple: disable library validation only in an app that hosts plug-ins. If this one does, delete this check on purpose.
 [[ "$APP_ENT" != *disable-library-validation* ]] || fail "the app disables library validation"
 for e in $NEEDS; do [[ "$APP_ENT" == *"<key>$e</key>"* ]] || fail "the app's signature lacks $e"; done
+
+DMG="$OUT/$NAME-$VERSION.dmg"
+make_dmg() {   # the app as it is now, with a link to Applications, signed
+    mkdir "$OUT/dmg"
+    ditto "$APP" "$OUT/dmg/$NAME.app"
+    ln -s /Applications "$OUT/dmg/Applications"
+    # shortcut: macOS 27.3's hdiutil calls `create -volname -format` deprecated (use `diskutil image create`) but still makes it; switch when it stops.
+    hdiutil create -volname "$NAME $VERSION" -srcfolder "$OUT/dmg" -format UDZO -o "$DMG"
+    codesign -s "$DEVELOPER_ID" --timestamp "$DMG"
+}
+appcast() {   # Sparkle's feed, one item: the DMG's EdDSA signature, its download on GitHub Releases, notes on the site
+    mkdir "$OUT/updates"
+    cp "$DMG" "$OUT/updates/"
+    cp "$NOTES" "$OUT/updates/$NAME-$VERSION.md"
+    "$SPARKLE_BIN/generate_appcast" --account "$KEY_ACCOUNT" --maximum-deltas 0 \
+        --download-url-prefix "$DOWNLOADS/v$VERSION/" --release-notes-url-prefix "$SITE/notes/" \
+        --link "$SITE/" "$OUT/updates"
+    local feed="$(<"$OUT/updates/appcast.xml")" want
+    for want in "<sparkle:version>$BUILD</sparkle:version>" "<sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>" \
+        "<sparkle:minimumSystemVersion>$MINOS</sparkle:minimumSystemVersion>" \
+        "url=\"$DOWNLOADS/v$VERSION/$NAME-$VERSION.dmg\"" "length=\"$(stat -f %z "$DMG")\"" "sparkle:edSignature=" \
+        "<sparkle:releaseNotesLink>$SITE/notes/$NAME-$VERSION.md</sparkle:releaseNotesLink>"; do
+        [[ "$feed" == *"$want"* ]] || fail "appcast lacks $want"
+    done
+    print -r -- "appcast: $OUT/updates/appcast.xml"
+}
+
 if (( DRY )); then
+    make_dmg
+    appcast
     print -r -- "dry run: $APP $VERSION ($BUILD) is signed and checked; nothing was sent to Apple"
     exit 0
 fi
@@ -119,19 +160,14 @@ xcrun stapler validate "$APP"
 readable   # the ticket, Contents/CodeResources, is written by the staple
 gatekeeper --type execute "$APP"
 
-DMG="$OUT/$NAME-$VERSION.dmg"
-mkdir "$OUT/dmg"
-ditto "$APP" "$OUT/dmg/$NAME.app"
-ln -s /Applications "$OUT/dmg/Applications"
-# shortcut: macOS 27.3's hdiutil calls `create -volname -format` deprecated (use `diskutil image create`) but still makes it; switch when it stops.
-hdiutil create -volname "$NAME $VERSION" -srcfolder "$OUT/dmg" -format UDZO -o "$DMG"
-codesign -s "$DEVELOPER_ID" --timestamp "$DMG"
+make_dmg
 notarize "$DMG"
 xcrun stapler staple "$DMG"
 xcrun stapler validate "$DMG"
 gatekeeper --type open --context context:primary-signature "$DMG"
 
 (cd "$OUT" && shasum -a 256 "${DMG:t}" > "${DMG:t}.sha256")
+appcast
 {
     print -r -- "version: $VERSION ($BUILD)"
     print -r -- "commit: $(git rev-parse HEAD)"
@@ -140,6 +176,7 @@ gatekeeper --type open --context context:primary-signature "$DMG"
     print -r -- "architectures: $(lipo -archs "$APP/Contents/MacOS/$NAME")"
     print -r -- "identity: $DEVELOPER_ID"
     print -r -- "notary: ${(j:, :)NOTARY}"
+    print -r -- "appcast: $OUT/updates/appcast.xml (EdDSA key: $KEY_ACCOUNT), for docs/appcast.xml"
     print -r -- "built on: macOS $(sw_vers -productVersion), $(xcodebuild -version | tr '\n' ' ')"
 } > "$OUT/manifest.txt"
 cat "$OUT/manifest.txt"

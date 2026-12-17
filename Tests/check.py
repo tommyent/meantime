@@ -14,8 +14,12 @@ import sys
 repo = Path(__file__).resolve().parents[1]
 work = Path(tempfile.mkdtemp(prefix="meantime-check-"))
 print(f"Isolated check: {work}", flush=True)
-shutil.copytree(repo / "Sources", work / "Sources")
-shutil.copy2(repo / "Package.swift", work / "Package.swift")
+# Without Sparkle, so a test build downloads nothing: a stub stands in for the updater.
+shutil.copytree(repo / "Sources", work / "Sources", ignore=shutil.ignore_patterns("Updates.swift"))
+shutil.copy2(repo / "Tests/UpdatesStub.swift", work / "Sources/Updates.swift")
+package = (repo / "Package.swift").read_text().splitlines(keepends=True)
+assert sum('Sparkle"' in line for line in package) == 2, "Isolation hook changed: Package.swift's Sparkle lines"
+(work / "Package.swift").write_text("".join(line for line in package if 'Sparkle"' not in line))
 shutil.copy2(repo / "Tests/Regression.swift", work / "Sources/main.swift")
 shutil.copy2(repo / "Tests/AuditRegression.swift", work / "Sources/AuditRegression.swift")
 

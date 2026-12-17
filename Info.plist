@@ -22,5 +22,9 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>SUFeedURL</key>
+	<string>https://tommyent.github.io/meantime/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>WVqTSvA3Cp4jEHMfuHRvWfOHf5R2bkiBCNoh/izCy9E=</string>
 </dict>
 </plist>

@@ -18,8 +18,12 @@ output = Path(sys.argv[1]).resolve()
 output.mkdir(parents=True, exist_ok=True)
 work = Path(tempfile.mkdtemp(prefix="meantime-undo-render-"))
 print(f"Isolated offscreen render: {work}", flush=True)
-shutil.copytree(repo / "Sources", work / "Sources")
-shutil.copy2(repo / "Package.swift", work / "Package.swift")
+# Without Sparkle, so a test build downloads nothing: a stub stands in for the updater.
+shutil.copytree(repo / "Sources", work / "Sources", ignore=shutil.ignore_patterns("Updates.swift"))
+shutil.copy2(repo / "Tests/UpdatesStub.swift", work / "Sources/Updates.swift")
+package = (repo / "Package.swift").read_text().splitlines(keepends=True)
+assert sum('Sparkle"' in line for line in package) == 2, "Isolation hook changed: Package.swift's Sparkle lines"
+(work / "Package.swift").write_text("".join(line for line in package if 'Sparkle"' not in line))
 shutil.copy2(repo / "Tests/RenderUndo.swift", work / "Sources/main.swift")
 
 def replace(file, old, new):

@@ -91,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var statusMenu: NSMenu!
     private(set) var popover: NSPopover!
     private var window: NSWindow?
+    var isWindowVisible: Bool { window?.isVisible ?? false }
     private var themeObserver: AnyCancellable?
     private var colorModeObserver: AnyCancellable?
     private let hotKey = HotKey()
@@ -101,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Self.shared = self
+        Updates.shared.start()
         installMainMenu()
         installStatusItems()
 
@@ -385,6 +387,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "About Meantime", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        if let updates = Updates.shared.menuItem() { appMenu.addItem(updates) }
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Meantime", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(withTitle: "Quit Meantime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -446,6 +449,7 @@ extension AppDelegate: NSMenuDelegate {
         openItem.target = self
         menu.addItem(openItem)
         menu.addItem(.separator())
+        if let updates = Updates.shared.menuItem() { menu.addItem(updates) }
         menu.addItem(withTitle: "Quit Meantime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 

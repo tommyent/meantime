@@ -30,9 +30,11 @@ macOS 26 or later, Apple silicon.
 
 Meantime lives in the menu bar as a clock. It has no Dock icon until you open its window.
 
+Meantime offers to check for updates by itself. To check now, choose **Check for Updates…** from the clock's right-click menu or the Meantime menu.
+
 ## Use it
 
-- **Click the clock** for the timer panel. **Right-click** (or Control-click) it for a menu with Start or Pause, Open Meantime and Quit.
+- **Click the clock** for the timer panel. **Right-click** (or Control-click) it for a menu with Start or Pause, Open Meantime, Check for Updates… and Quit.
 - **Open the full window** with the window button at the top of the panel.
 - **Set the time by hand:** pause the timer, then click the hours, minutes or seconds and type.
 - **Start a new timer** with ⌘N, or the + next to Timers. It pauses the current one and keeps it in the list.
