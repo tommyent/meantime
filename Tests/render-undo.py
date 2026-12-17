@@ -2,7 +2,7 @@
 """Render production Undo with a full timer list without showing a window.
 
 Run: python3 Tests/render-undo.py <output-directory>
-Storage is isolated, keychain reads are disabled and all network requests fail.
+Storage is isolated and all network requests fail.
 """
 import json
 import os
@@ -31,10 +31,7 @@ def replace(file, old, new):
 replace("TimeMath.swift",
         "FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]",
         f"URL(fileURLWithPath: {json.dumps(str(work / 'data'))})")
-replace("FreshBooks.swift", "URLSession.shared", "OffscreenNetwork.session")
-replace("Secrets.swift", 'let q: [String: Any] = [',
-        'if ProcessInfo.processInfo.environment["MEANTIME_RENDER_UNDO"] == "1" { return nil }\n'
-        '        let q: [String: Any] = [')
+replace("Freshbos.swift", "URLSession.shared", "OffscreenNetwork.session")
 env = dict(os.environ, MEANTIME_RENDER_UNDO="1", NSUnbufferedIO="YES",
            CLANG_MODULE_CACHE_PATH=str(work / "clang-cache"),
            SWIFTPM_MODULECACHE_OVERRIDE=str(work / "swift-cache"))

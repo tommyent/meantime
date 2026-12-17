@@ -28,16 +28,13 @@ def replace(file, old, new):
 replace("TimeMath.swift",
         "FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]",
         f'URL(fileURLWithPath: "{work}/data")')
-replace("FreshBooks.swift", "URLSession.shared", "RegressionNetwork.session")
+replace("Freshbos.swift", "URLSession.shared", "RegressionNetwork.session")
 replace("TimeMath.swift", "try FileManager.default.moveItem(at: stateURL, to: corrupt)",
         'if ProcessInfo.processInfo.environment["MEANTIME_FAIL_QUARANTINE"] == "1" { throw CocoaError(.fileWriteNoPermission) }\n'
         '            try FileManager.default.moveItem(at: stateURL, to: corrupt)')
 replace("AppModel.swift", "SMAppService.mainApp", "RegressionLoginService.shared")
 replace("HotKey.swift", "RegisterEventHotKey(", "RegressionHotKey.register(")
 replace("HotKey.swift", "UnregisterEventHotKey(", "RegressionHotKey.unregister(")
-# Never consult the user's keychain, even if the fixture becomes unreadable.
-replace("Secrets.swift", 'let q: [String: Any] = [',
-        'if ProcessInfo.processInfo.environment["MEANTIME_REGRESSION"] == "1" { return nil }\n        let q: [String: Any] = [')
 env = dict(os.environ, CLANG_MODULE_CACHE_PATH=str(work / "clang-cache"),
            SWIFTPM_MODULECACHE_OVERRIDE=str(work / "swift-cache"), MEANTIME_REGRESSION="1", NSUnbufferedIO="YES")
 subprocess.run(["swift", "build", "--package-path", str(work), "--disable-sandbox",

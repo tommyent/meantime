@@ -26,7 +26,7 @@ final class AppModel: ObservableObject {
 
     // Settings
     @Published var idleMinutes: Double  // 0 = idle warning off
-    @Published var roundMinutes: Int    // 0 = FreshBooks' whole minutes; else 15 / 30
+    @Published var roundMinutes: Int    // 0 = whole minutes; else 15 / 30
     @Published var roundDirection: RoundDirection
     @Published var hotKeyLabel: String
     var hotKeyCode: UInt32
@@ -78,7 +78,7 @@ final class AppModel: ObservableObject {
         hotKeyModifiers = s?.hotKeyModifiers ?? (HotKey.cmd | HotKey.option | HotKey.control)
         let savedKey = String((s?.hotKeyLabel ?? "M").drop(while: { "⌃⌥⇧⌘".contains($0) }))
         hotKeyLabel = HotKey.label(modifiers: hotKeyModifiers, key: savedKey)
-        let authenticated = Secrets.access != nil
+        let authenticated = Secrets.token != nil
         loggedIn = authenticated
         catalog = authenticated && Secrets.read(account: "catalogReady") == "true" ? AppSupport.loadCatalog() : Catalog()
         accountLabel = authenticated ? (Secrets.read(account: "businessName") ?? "") : ""
@@ -167,7 +167,7 @@ final class AppModel: ObservableObject {
             unsavedEntryId = nil
             return true
         } catch {
-            let saved = unsavedEntryId.map { "FreshBooks already saved entry \($0). Another push and quitting are blocked until saving succeeds. " } ?? ""
+            let saved = unsavedEntryId.map { "Freshbos already saved entry \($0). Another push and quitting are blocked until saving succeeds. " } ?? ""
             persistenceError = saved + "Timer changes aren't saved. Keep Meantime open and retry saving. \(error.localizedDescription)"
             return false
         }
@@ -420,7 +420,7 @@ final class AppModel: ObservableObject {
         if live.pushUncertain == true && !confirmingUncertain {
             return FBError.submissionUncertain("Confirm that no entry was saved before trying again.").localizedDescription
         }
-        if !loggedIn { return "Sign in to FreshBooks in Settings." }
+        if !loggedIn { return "Connect to Freshbos in Settings." }
         if Secrets.read(account: "catalogReady") != "true" { return "Pull clients and projects successfully before pushing." }
         if live.elapsed(at: date) < 1 { return "Nothing to push." }
         if live.clientId == nil { return "Pick a client." }
@@ -428,7 +428,7 @@ final class AppModel: ObservableObject {
         let duration = roundForPush(live.elapsed(at: date), incrementMinutes: roundMinutes, direction: roundDirection)
         if duration < 1 {
             return roundMinutes == 0
-                ? "FreshBooks rounds to whole minutes. Keep at least 30 seconds before pushing."
+                ? "Time is pushed in whole minutes. Keep at least 30 seconds before pushing."
                 : "Rounds down to 0:00 — nothing to push."
         }
         return nil
@@ -459,7 +459,7 @@ final class AppModel: ObservableObject {
                                 requested: requested, serviceId: draft.serviceId, note: draft.note,
                                 billable: draft.billable, entryDate: draft.entryDate)
         do {
-            let result = try await FreshBooks.shared.push(draft: draft, at: pushedAt)
+            let result = try await Freshbos.shared.push(draft: draft, at: pushedAt)
             record.entryId = result.id
             record.seconds = result.seconds
             unsavedEntryId = result.id
@@ -470,7 +470,7 @@ final class AppModel: ObservableObject {
                 record.error = "saved zero minutes"
                 pushLog.append(record)
                 guard persist() else { return }
-                pushError = "FreshBooks saved zero minutes. Your time is still on the clock."
+                pushError = "Freshbos saved zero minutes. Your time is still on the clock."
                 return
             }
             let saved = result.seconds
@@ -490,7 +490,7 @@ final class AppModel: ObservableObject {
             syncEditFromLive()
             let savedLocally = persist()
             if saved != requested {
-                billingNotice = "FreshBooks saved \(formatHMS(saved)); requested \(formatHMS(requested))."
+                billingNotice = "Freshbos saved \(formatHMS(saved)); requested \(formatHMS(requested))."
             }
             if savedLocally {
                 flash("Pushed \(formatHM(saved)). \(wasRunning ? "Timer keeps running." : "Timer reset to zero.")")
@@ -510,7 +510,7 @@ final class AppModel: ObservableObject {
             record.error = error.localizedDescription
             pushLog.append(record)
             persist()
-            loggedIn = Secrets.access != nil
+            loggedIn = Secrets.token != nil
             pushError = message
         }
     }
@@ -521,14 +521,14 @@ final class AppModel: ObservableObject {
         pullError = nil
         defer { pulling = false }
         do {
-            let cat = try await FreshBooks.shared.pullCatalog()
+            let cat = try await Freshbos.shared.pullCatalog()
             try AppSupport.saveCatalog(cat)
             try Secrets.update(["catalogReady": "true"])
             catalog = cat
             loggedIn = true
             accountLabel = Secrets.read(account: "businessName") ?? ""
         } catch {
-            loggedIn = Secrets.access != nil
+            loggedIn = Secrets.token != nil
             pullError = error.localizedDescription
         }
     }
@@ -540,7 +540,7 @@ final class AppModel: ObservableObject {
     }
 
     func logOut() throws {
-        try Secrets.clearTokens()
+        try Secrets.signOut()
         loggedIn = false
         accountLabel = ""
         catalog = Catalog()

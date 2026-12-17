@@ -55,11 +55,11 @@ struct MainView: View {
                 if model.pulling {
                     ProgressView()
                         .controlSize(.small)
-                        .accessibilityLabel("Pulling from FreshBooks")
+                        .accessibilityLabel("Pulling from Freshbos")
                 } else {
-                    Button("Pull from FreshBooks", systemImage: "arrow.down") { Task { await model.pull() } }
+                    Button("Pull from Freshbos", systemImage: "arrow.down") { Task { await model.pull() } }
                         .disabled(!model.loggedIn)
-                        .help(model.loggedIn ? "Pull clients and projects from FreshBooks" : "Sign in first (Settings)")
+                        .help(model.loggedIn ? "Pull clients and projects from Freshbos" : "Connect first (Settings)")
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -69,7 +69,7 @@ struct MainView: View {
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .confirmationDialog(
-            "Delete \(confirmDelete.map(model.label) ?? "timer")? \(formatHMS(confirmDelete?.elapsed(at: model.now) ?? 0)) \(confirmDelete?.pushUncertain == true ? "may already have been saved to FreshBooks. This only deletes the local timer." : "hasn't been pushed to FreshBooks.")",
+            "Delete \(confirmDelete.map(model.label) ?? "timer")? \(formatHMS(confirmDelete?.elapsed(at: model.now) ?? 0)) \(confirmDelete?.pushUncertain == true ? "may already have been saved to Freshbos. This only deletes the local timer." : "hasn't been pushed to Freshbos.")",
             isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
             titleVisibility: .visible
         ) {
@@ -141,7 +141,7 @@ struct MainView: View {
                 notice(err, systemImage: "exclamationmark.circle.fill", color: .red)
             }
             if model.live.pushUncertain == true && !model.pushing {
-                notice("This timer may already have been saved. Check FreshBooks before pushing again.",
+                notice("This timer may already have been saved. Check Freshbos before pushing again.",
                        systemImage: "exclamationmark.triangle.fill", color: .orange)
             }
             if let notice = model.billingNotice {
@@ -205,7 +205,7 @@ struct MainView: View {
         guard model.elapsed >= 1 else { return nil }
         if model.roundMinutes == 0 {
             return model.roundedElapsed == 0
-                ? ("Under 30s won't save in FreshBooks", true)
+                ? ("Under 30s is too short to push", true)
                 : ("Pushes as \(formatHM(model.roundedElapsed)) · nearest minute", false)
         }
         let dir = switch model.roundDirection {
@@ -233,7 +233,7 @@ struct MainView: View {
                 Button("Push \(formatHM(model.roundedElapsed))") { Task { await model.push() } }
             }
             .confirmationDialog(
-                "FreshBooks may already have saved this timer. Check FreshBooks for the previous entry. Push \(formatHM(model.roundedElapsed)) again only if you verified no entry was saved.",
+                "Freshbos may already have saved this timer. Check Freshbos for the previous entry. Push \(formatHM(model.roundedElapsed)) again only if you verified no entry was saved.",
                 isPresented: $confirmUncertainPush, titleVisibility: .visible
             ) {
                 Button("I checked — push again") { Task { await model.push(confirmedUncertain: true) } }
