@@ -1,6 +1,38 @@
 import AppKit
 import Carbon
 
+/// What a global shortcut does; each has its own row in Settings.
+enum ShortcutAction: CaseIterable {
+    case panel, toggle
+
+    var title: String {
+        switch self {
+        case .panel: "Open timer panel"
+        case .toggle: "Start or pause timer"
+        }
+    }
+}
+
+struct KeyCombo: Equatable {
+    var code: UInt32
+    var modifiers: UInt32
+    var label: String
+
+    /// Saved for "no shortcut" in the old fields: 0.5.0 registers whatever is saved, and macOS accepts key 0 with no
+    /// modifiers (plain A) but refuses Caps Lock alone.
+    static let unregistrableModifiers = HotKey.capsLock
+
+    /// ⌃⌥⌘M, 0.5.0's default start/pause shortcut, which it saved for everyone.
+    var isOldDefault: Bool { code == 0x2E && modifiers == HotKey.control | HotKey.option | HotKey.cmd }
+
+    /// A saved shortcut, or nil for none: a recorded one always has ⌘, ⌃ or ⌥.
+    static func saved(code: UInt32?, modifiers: UInt32?, label: String?) -> KeyCombo? {
+        guard let code, let modifiers, modifiers & (HotKey.cmd | HotKey.option | HotKey.control) != 0 else { return nil }
+        let key = String((label ?? "?").drop(while: { "⌃⌥⇧⌘".contains($0) }))
+        return KeyCombo(code: code, modifiers: modifiers, label: HotKey.label(modifiers: modifiers, key: key))
+    }
+}
+
 final class HotKey {
     var onPress: (() -> Void)?
     private var hotKeyRef: EventHotKeyRef?
@@ -41,6 +73,7 @@ final class HotKey {
     // Carbon modifier masks.
     static let cmd: UInt32 = 256
     static let shift: UInt32 = 512
+    static let capsLock: UInt32 = 1024
     static let option: UInt32 = 2048
     static let control: UInt32 = 4096
 

@@ -174,6 +174,24 @@ func runSelfCheck() {
                         ("\u{f704}", "F1"), ("\u{f70f}", "F12"), ("\u{f726}", "F35"), ("\t", "⇥"), (" ", "Space")] {
         precondition(HotKey.label(modifiers: HotKey.control, key: key) == "⌃" + name)
     }
+    // A saved shortcut needs ⌘, ⌃ or ⌥; "none" is saved as Caps Lock alone, and 0.5.0's saved default is spotted.
+    precondition(KeyCombo.saved(code: 45, modifiers: HotKey.cmd | HotKey.option, label: "⌥⌘N")
+                 == KeyCombo(code: 45, modifiers: 2304, label: "⌥⌘N"))
+    precondition(KeyCombo.saved(code: 0, modifiers: KeyCombo.unregistrableModifiers, label: "") == nil)
+    precondition(KeyCombo.saved(code: 0, modifiers: 0, label: nil) == nil)
+    precondition(KeyCombo.saved(code: nil, modifiers: nil, label: nil) == nil)
+    precondition(KeyCombo.saved(code: 0x2E, modifiers: HotKey.control | HotKey.option | HotKey.cmd, label: nil)?.isOldDefault == true)
+    precondition(KeyCombo.saved(code: 0x2E, modifiers: HotKey.option | HotKey.cmd, label: "⌥⌘M")?.isOldDefault == false)
+
+    // The panel shortcut opens the window when the menu bar item is hidden. Positions measured on a notched Mac
+    // with a full menu bar: the overflowed item sat left of the notch, under the app menus.
+    let notch = (left: Optional(NSRect(x: 0, y: 1073.5, width: 762.5, height: 33.5)),
+                 right: Optional(NSRect(x: 947.5, y: 1073.5, width: 762.5, height: 33.5)))
+    precondition(!AppDelegate.menuBarItemShows(center: NSPoint(x: 591.75, y: 1090), beside: notch, rightToLeft: false))
+    precondition(!AppDelegate.menuBarItemShows(center: NSPoint(x: 855, y: 1090), beside: notch, rightToLeft: false))
+    precondition(AppDelegate.menuBarItemShows(center: NSPoint(x: 1307, y: 1090), beside: notch, rightToLeft: false))
+    precondition(AppDelegate.menuBarItemShows(center: NSPoint(x: 591.75, y: 1090), beside: notch, rightToLeft: true))
+    precondition(AppDelegate.menuBarItemShows(center: NSPoint(x: 591.75, y: 1090), beside: (nil, nil), rightToLeft: false))
 
     // The token only ever goes to an https origin, or plain http on this Mac.
     for (typed, origin) in [("books.example.com", "https://books.example.com"),

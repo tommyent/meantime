@@ -30,12 +30,8 @@ final class AppModel: ObservableObject {
     @Published var roundDirection: RoundDirection
     @Published var theme: Theme
     @Published var colorMode: ColorMode
-    @Published var hotKeyLabel: String
-    var hotKeyCode: UInt32
-    var hotKeyModifiers: UInt32
+    @Published var shortcuts: [ShortcutAction: KeyCombo]
     @Published var hotKeyError: String?
-    /// Modifiers 0 means no shortcut: a recorded one always has ⌘, ⌃ or ⌥.
-    var hasHotKey: Bool { hotKeyModifiers != 0 }
     @Published var launchAtLogin = false
     @Published var loginItemError: String?
 
@@ -80,11 +76,13 @@ final class AppModel: ObservableObject {
         roundDirection = s?.roundDirection ?? .nearest
         theme = s?.theme ?? .glass
         colorMode = s?.colorMode ?? .system
-        // No shortcut until one is recorded: a default can take another app's (⌃⌥⌘M took Sukusho's Maximize).
-        hotKeyCode = s?.hotKeyCode ?? 0
-        hotKeyModifiers = s?.hotKeyModifiers ?? 0
-        let savedKey = String((s?.hotKeyLabel ?? (s == nil ? "" : "M")).drop(while: { "⌃⌥⇧⌘".contains($0) }))
-        hotKeyLabel = HotKey.label(modifiers: hotKeyModifiers, key: savedKey)
+        // No shortcut until one is recorded: a default can take another app's (⌃⌥⌘M took Sukusho's Maximize),
+        // and 0.5.0 saved that default for everyone, so a saved ⌃⌥⌘M is dropped too.
+        var saved: [ShortcutAction: KeyCombo] = [:]
+        saved[.toggle] = KeyCombo.saved(code: s?.hotKeyCode, modifiers: s?.hotKeyModifiers, label: s?.hotKeyLabel)
+            .flatMap { $0.isOldDefault ? nil : $0 }
+        saved[.panel] = KeyCombo.saved(code: s?.panelKeyCode, modifiers: s?.panelKeyModifiers, label: s?.panelKeyLabel)
+        shortcuts = saved
         let authenticated = Secrets.token != nil
         loggedIn = authenticated
         catalog = authenticated && Secrets.read(account: "catalogReady") == "true" ? AppSupport.loadCatalog() : Catalog()
@@ -163,12 +161,15 @@ final class AppModel: ObservableObject {
         if pushError != nil { pushError = nil }
         if pullError != nil { pullError = nil }
         if pushLog.count > 500 { pushLog = Array(pushLog.suffix(500)) }
+        let toggle = shortcuts[.toggle], panel = shortcuts[.panel]
         do {
             try AppSupport.saveState(PersistedState(
                 live: live, recents: timers.filter { $0.id != currentId }, lastPushed: lastPushed,
-                idleMinutes: idleMinutes, hotKeyCode: hotKeyCode, hotKeyModifiers: hotKeyModifiers,
-                hotKeyLabel: hotKeyLabel, roundMinutes: roundMinutes, roundDirection: roundDirection,
-                pushLog: pushLog, currentIndex: currentIndex, theme: theme, colorMode: colorMode
+                idleMinutes: idleMinutes, hotKeyCode: toggle?.code ?? 0,
+                hotKeyModifiers: toggle?.modifiers ?? KeyCombo.unregistrableModifiers,
+                hotKeyLabel: toggle?.label ?? "", roundMinutes: roundMinutes, roundDirection: roundDirection,
+                pushLog: pushLog, currentIndex: currentIndex, theme: theme, colorMode: colorMode,
+                panelKeyCode: panel?.code, panelKeyModifiers: panel?.modifiers, panelKeyLabel: panel?.label
             ))
             persistenceError = nil
             unsavedEntryId = nil

@@ -182,10 +182,15 @@ func checkAuditFindings() async throws {
     for key in [" ", "Space", "SPACE"] {
         precondition(HotKey.label(modifiers: HotKey.cmd, key: key) == "⌘Space")
     }
-    model.hotKeyLabel = "⌘Space"; model.hotKeyModifiers = HotKey.cmd; model.hotKeyCode = 49
+    model.shortcuts[.toggle] = KeyCombo(code: 49, modifiers: HotKey.cmd, label: "⌘Space")
+    model.shortcuts[.panel] = KeyCombo(code: 49, modifiers: HotKey.cmd | HotKey.option, label: "⌥⌘Space")
     model.persist()
-    precondition(AppModel().hotKeyLabel == "⌘Space")
-    print("PASS: shortcut conflict preserves the working registration; success replaces it; Space survives relaunch")
+    precondition(AppModel().shortcuts[.toggle]?.label == "⌘Space")
+    precondition(AppModel().shortcuts[.panel]?.label == "⌥⌘Space")
+    model.shortcuts[.panel] = nil
+    model.persist()
+    precondition(AppModel().shortcuts[.panel] == nil, "A cleared shortcut must stay cleared after relaunch")
+    print("PASS: shortcut conflict preserves the working registration; success replaces it; both shortcuts survive relaunch; Clear sticks")
 
     let first = Data("first damaged timer".utf8), second = Data("second damaged timer".utf8)
     let oldRecovery = AppSupport.dir.appendingPathComponent("state.json.corrupt")

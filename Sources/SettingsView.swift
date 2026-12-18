@@ -12,7 +12,7 @@ struct SettingsView: View {
     @State private var bannerIsError = false
     @State private var busy = false
     @State private var confirmLogout = false
-    @State private var recordingShortcut = false
+    @State private var recordingShortcut: ShortcutAction?
     @State private var recordMonitor: Any?
 
     /// The tallest the scrolling part gets: the screen's usable height less room for the parent window's title bar
@@ -94,23 +94,28 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            HStack {
-                Text("Toggle shortcut:")
-                if model.hasHotKey {
-                    Text(model.hotKeyLabel)
-                        .font(.system(.body, design: .monospaced))
-                } else {
-                    Text("None").foregroundStyle(.secondary)
-                }
-                Button(recordingShortcut ? "Press keys… (Esc cancels)" : (model.hasHotKey ? "Change" : "Set")) {
-                    recordingShortcut ? stopRecordingShortcut() : startRecordingShortcut()
-                }
-                .controlSize(.small)
-                if model.hasHotKey && !recordingShortcut {
-                    Button("Clear") { AppDelegate.shared?.clearHotKey() }
-                        .controlSize(.small)
+            ForEach(ShortcutAction.allCases, id: \.self) { action in
+                HStack {
+                    Text("\(action.title):")
+                    if let combo = model.shortcuts[action] {
+                        Text(combo.label)
+                            .font(.system(.body, design: .monospaced))
+                    } else {
+                        Text("None").foregroundStyle(.secondary)
+                    }
+                    Button(recordingShortcut == action ? "Press keys… (Esc cancels)" : (model.shortcuts[action] == nil ? "Set" : "Change")) {
+                        recordingShortcut == action ? stopRecordingShortcut() : startRecordingShortcut(for: action)
+                    }
+                    .controlSize(.small)
+                    if model.shortcuts[action] != nil && recordingShortcut != action {
+                        Button("Clear") { AppDelegate.shared?.clearHotKey(action) }
+                            .controlSize(.small)
+                    }
                 }
             }
+            Text("Shortcuts work from any app. When the menu bar icon is hidden, the panel shortcut opens the window.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
             if let error = model.hotKeyError {
                 Text(error).font(.callout).foregroundStyle(.red)
@@ -234,8 +239,9 @@ struct SettingsView: View {
 
     // MARK: Shortcut recorder
 
-    private func startRecordingShortcut() {
-        recordingShortcut = true
+    private func startRecordingShortcut(for action: ShortcutAction) {
+        stopRecordingShortcut()
+        recordingShortcut = action
         recordMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             MainActor.assumeIsolated {
                 defer { stopRecordingShortcut() }
@@ -245,8 +251,8 @@ struct SettingsView: View {
                 guard mods & ~HotKey.shift != 0 else { return }
                 do {
                     guard let delegate = AppDelegate.shared else { throw FBError.message("Meantime's shortcut handler isn't available. Reopen Meantime.") }
-                    try delegate.changeHotKey(keyCode: UInt32(event.keyCode), modifiers: mods,
-                                              label: HotKey.label(modifiers: mods, key: HotKey.keyName(event)))
+                    try delegate.changeHotKey(action, to: KeyCombo(code: UInt32(event.keyCode), modifiers: mods,
+                                                                   label: HotKey.label(modifiers: mods, key: HotKey.keyName(event))))
                 } catch {
                     model.hotKeyError = error.localizedDescription
                 }
@@ -256,7 +262,7 @@ struct SettingsView: View {
     }
 
     private func stopRecordingShortcut() {
-        recordingShortcut = false
+        recordingShortcut = nil
         if let m = recordMonitor {
             NSEvent.removeMonitor(m)
             recordMonitor = nil
