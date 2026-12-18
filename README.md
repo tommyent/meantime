@@ -13,7 +13,7 @@ macOS 26 or later, Apple silicon.
 ## What it does
 
 - Run one timer per task, each with a client, project, optional service and notes. Switching to another timer pauses the running one.
-- Start and pause the current timer from anywhere with a global shortcut (⌃⌥⌘M by default, changeable in Settings).
+- Open the timer panel, or start and pause the current timer, from any app with shortcuts you set in Settings.
 - Push a timer's time to Freshbos as a time entry, optionally rounded to 15 or 30 minutes (up, down or to the nearest).
 - Get a warning when you've been idle with a timer running, and remove the idle time.
 - See what you've pushed today under the title.
@@ -46,7 +46,7 @@ Meantime offers to check for updates by itself. To check now, choose **Check for
 Open Settings with the gear in the panel or the window.
 
 - **Freshbos:** your Freshbos address and token (see below).
-- **Timer:** rounding on push (none, 15 or 30 minutes; nearest, always up or always down), the idle warning, the toggle shortcut and Launch at login.
+- **Timer:** rounding on push (none, 15 or 30 minutes; nearest, always up or always down), the idle warning, the shortcuts to open the panel and to start or pause the timer, and Launch at login.
 - **Appearance:** Theme (Glass or Solid) for the window and the panel, and Mode (System, Light or Dark).
 
 <p align="center"><img src="docs/images/panel-solid-dark.jpg" width="400" alt="The timer panel in Solid, dark"></p>

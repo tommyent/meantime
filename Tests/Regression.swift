@@ -198,6 +198,22 @@ Task { @MainActor in
         precondition(statusWrites > 0 && readout.title == " " + menuModel.menuTitle, "Minute changes must refresh the readout")
         titleObservation.invalidate(); imageObservation.invalidate()
         menuModel.pause()
+
+        // A held combo pressed while Settings records goes to the recorder, so the duplicate check can answer.
+        let savedShortcuts = menuModel.shortcuts
+        let toggleCombo = KeyCombo(code: 49, modifiers: HotKey.cmd, label: "⌘Space")
+        menuModel.shortcuts[.toggle] = toggleCombo
+        var recorded: KeyCombo?
+        delegate.shortcutRecorder = { recorded = $0 }
+        delegate.runShortcut(.toggle)
+        precondition(recorded == toggleCombo && !menuModel.live.isRunning, "A held combo must reach the recorder, not run")
+        do {
+            try delegate.changeHotKey(.panel, to: toggleCombo)
+            preconditionFailure("One combo must not hold both shortcuts")
+        } catch { precondition(error.localizedDescription.contains("Start or pause timer")) }
+        delegate.shortcutRecorder = nil
+        menuModel.shortcuts = savedShortcuts
+        print("PASS: a held shortcut pressed while recording goes to the recorder; one combo can't hold both shortcuts")
         print("PASS: unchanged menu bar values cause no text/icon writes; project, tooltip, and minute changes still refresh")
         delegate.menuDidClose(menu)
         precondition(delegate.statusItem.menu == nil, "Closing the right-click menu must leave statusItem.menu nil")

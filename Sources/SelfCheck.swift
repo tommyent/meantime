@@ -163,10 +163,44 @@ func runSelfCheck() {
     // Hotkey labels
     precondition(HotKey.label(modifiers: HotKey.cmd | HotKey.option | HotKey.control, key: "t") == "⌃⌥⌘T")
     precondition(HotKey.label(modifiers: HotKey.cmd | HotKey.shift, key: "p") == "⇧⌘P")
+    // ⇧⌘7 (kVK_ANSI_7) is named by its keycap, not the shifted "&".
+    if let shifted = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.shift, .command], timestamp: 0,
+                                      windowNumber: 0, context: nil, characters: "&", charactersIgnoringModifiers: "&",
+                                      isARepeat: false, keyCode: 26) {
+        precondition(HotKey.label(modifiers: HotKey.cmd | HotKey.shift, key: HotKey.keyName(shifted)) == "⇧⌘7",
+                     "shifted digit label: \(HotKey.keyName(shifted))")
+    }
+    // Recorded through keyName, as Settings does: the layout's control codes must not reach the label.
+    for (code, chars, name) in [(122, "\u{f704}", "F1"), (126, "\u{f700}", "↑"), (51, "\u{7f}", "⌫"),
+                                (117, "\u{f728}", "⌦"), (115, "\u{f729}", "↖"), (116, "\u{f72c}", "⇞")] as [(UInt16, String, String)] {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                     windowNumber: 0, context: nil, characters: chars, charactersIgnoringModifiers: chars,
+                                     isARepeat: false, keyCode: code)!
+        precondition(HotKey.label(modifiers: HotKey.cmd, key: HotKey.keyName(event)) == "⌘" + name,
+                     "key \(code) label: \(HotKey.label(modifiers: HotKey.cmd, key: HotKey.keyName(event)).unicodeScalars.map { String($0.value, radix: 16) })")
+    }
     for (key, name) in [("\u{f700}", "↑"), ("\u{f701}", "↓"), ("\u{f702}", "←"), ("\u{f703}", "→"),
                         ("\u{f704}", "F1"), ("\u{f70f}", "F12"), ("\u{f726}", "F35"), ("\t", "⇥"), (" ", "Space")] {
         precondition(HotKey.label(modifiers: HotKey.control, key: key) == "⌃" + name)
     }
+    // A saved shortcut needs ⌘, ⌃ or ⌥; "none" is saved as Caps Lock alone, and 0.5.0's saved default is spotted.
+    precondition(KeyCombo.saved(code: 45, modifiers: HotKey.cmd | HotKey.option, label: "⌥⌘N")
+                 == KeyCombo(code: 45, modifiers: 2304, label: "⌥⌘N"))
+    precondition(KeyCombo.saved(code: 0, modifiers: KeyCombo.unregistrableModifiers, label: "") == nil)
+    precondition(KeyCombo.saved(code: 0, modifiers: 0, label: nil) == nil)
+    precondition(KeyCombo.saved(code: nil, modifiers: nil, label: nil) == nil)
+    precondition(KeyCombo.saved(code: 0x2E, modifiers: HotKey.control | HotKey.option | HotKey.cmd, label: nil)?.isOldDefault == true)
+    precondition(KeyCombo.saved(code: 0x2E, modifiers: HotKey.option | HotKey.cmd, label: "⌥⌘M")?.isOldDefault == false)
+
+    // The panel shortcut opens the window when the menu bar item is hidden. Positions measured on a notched Mac
+    // with a full menu bar: the overflowed item sat left of the notch, under the app menus.
+    let notch = (left: Optional(NSRect(x: 0, y: 1073.5, width: 762.5, height: 33.5)),
+                 right: Optional(NSRect(x: 947.5, y: 1073.5, width: 762.5, height: 33.5)))
+    precondition(!AppDelegate.menuBarItemShows(center: NSPoint(x: 591.75, y: 1090), beside: notch, rightToLeft: false))
+    precondition(!AppDelegate.menuBarItemShows(center: NSPoint(x: 855, y: 1090), beside: notch, rightToLeft: false))
+    precondition(AppDelegate.menuBarItemShows(center: NSPoint(x: 1307, y: 1090), beside: notch, rightToLeft: false))
+    precondition(AppDelegate.menuBarItemShows(center: NSPoint(x: 591.75, y: 1090), beside: notch, rightToLeft: true))
+    precondition(AppDelegate.menuBarItemShows(center: NSPoint(x: 591.75, y: 1090), beside: (nil, nil), rightToLeft: false))
 
     // The token only ever goes to an https origin, or plain http on this Mac.
     for (typed, origin) in [("books.example.com", "https://books.example.com"),

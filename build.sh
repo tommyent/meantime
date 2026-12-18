@@ -58,4 +58,6 @@ fi
 codesign --force "${SIGN[@]}" "$APP/Contents/Frameworks/Sparkle.framework"
 codesign --force "${SIGN[@]}" "$APP"
 codesign --verify --deep --strict "$APP"
+# macOS keys its cached icon to the bundle folder's date, which writes inside it don't change: the Dock kept Stint's.
+touch "$APP"
 echo "Built: $APP"

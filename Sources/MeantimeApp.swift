@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var isWindowVisible: Bool { window?.isVisible ?? false }
     private var themeObserver: AnyCancellable?
     private var colorModeObserver: AnyCancellable?
-    private let hotKey = HotKey()
+    private let hotKeys: [ShortcutAction: HotKey] = [.panel: HotKey(), .toggle: HotKey()]
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
     @MainActor
@@ -109,15 +109,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             refreshStatus()
             colorModeObserver = model.$colorMode.sink { mode in self.applyColorMode(mode) }
-            do { try hotKey.register(keyCode: model.hotKeyCode, modifiers: model.hotKeyModifiers) }
-            catch { model.hotKeyError = error.localizedDescription }
-        }
-
-        hotKey.onPress = { [weak self] in
-            Task { @MainActor in
-                self?.model.toggle()
+            for (action, combo) in model.shortcuts {
+                do { try hotKeys[action]?.register(keyCode: combo.code, modifiers: combo.modifiers) }
+                catch { model.hotKeyError = "\(action.title): \(error.localizedDescription)" }
             }
         }
+
+        for (action, hotKey) in hotKeys {
+            hotKey.onPress = { [weak self] in
+                Task { @MainActor in self?.runShortcut(action) }
+            }
+        }
+    }
+
+    /// Set while Settings records a shortcut: a combo Meantime already holds is taken by macOS before Settings sees
+    /// the key, so its press is handed to the recorder instead of running.
+    @MainActor var shortcutRecorder: ((KeyCombo) -> Void)?
+
+    @MainActor
+    func runShortcut(_ action: ShortcutAction) {
+        if let record = shortcutRecorder, let combo = model.shortcuts[action] { return record(combo) }
+        switch action {
+        case .toggle: model.toggle()
+        case .panel: statusItemIsVisible ? togglePanel() : presentWindow()
+        }
+    }
+
+    /// False when macOS hides the menu bar item, as behind the notch on a full menu bar: a panel has nothing to hang from.
+    @MainActor
+    private var statusItemIsVisible: Bool {
+        guard let window = statusItem?.button?.window, window.occlusionState.contains(.visible),
+              let screen = window.screen else { return false }
+        return Self.menuBarItemShows(center: NSPoint(x: window.frame.midX, y: window.frame.midY),
+                                     beside: (screen.auxiliaryTopLeftArea, screen.auxiliaryTopRightArea),
+                                     rightToLeft: NSApp.userInterfaceLayoutDirection == .rightToLeft)
+    }
+
+    /// On a screen with a notch, menu bar items show only on the side away from the app menus; ones that don't fit
+    /// are moved to the other side of the notch, under the app menus, where nothing draws them.
+    nonisolated static func menuBarItemShows(center: NSPoint, beside notch: (left: NSRect?, right: NSRect?),
+                                             rightToLeft: Bool) -> Bool {
+        guard notch.left != nil || notch.right != nil else { return true }
+        return (rightToLeft ? notch.left : notch.right)?.contains(center) ?? false
     }
 
     @MainActor
@@ -310,11 +343,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor
-    func changeHotKey(keyCode: UInt32, modifiers: UInt32, label: String) throws {
-        try hotKey.register(keyCode: keyCode, modifiers: modifiers)
-        model.hotKeyCode = keyCode
-        model.hotKeyModifiers = modifiers
-        model.hotKeyLabel = label
+    func changeHotKey(_ action: ShortcutAction, to combo: KeyCombo) throws {
+        if let other = model.shortcuts.first(where: {
+            $0.key != action && $0.value.code == combo.code && $0.value.modifiers == combo.modifiers
+        }) {
+            throw FBError.message("\(combo.label) is already the shortcut for \(other.key.title).")
+        }
+        try hotKeys[action]?.register(keyCode: combo.code, modifiers: combo.modifiers)
+        model.shortcuts[action] = combo
+        model.hotKeyError = nil
+        model.persist()
+    }
+
+    @MainActor
+    func clearHotKey(_ action: ShortcutAction) {
+        hotKeys[action]?.unregister()
+        model.shortcuts[action] = nil
         model.hotKeyError = nil
         model.persist()
     }

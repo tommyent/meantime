@@ -113,6 +113,9 @@ struct PersistedState: Codable {
     var currentIndex: Int?   // position of `live` in the unified list; recents = the other rows
     var theme: Theme?
     var colorMode: ColorMode?
+    var panelKeyCode: UInt32?    // the hotKey* fields above are the start/pause shortcut
+    var panelKeyModifiers: UInt32?
+    var panelKeyLabel: String?
 }
 
 // MARK: - Pure time math
