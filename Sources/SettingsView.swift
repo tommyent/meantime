@@ -242,27 +242,32 @@ struct SettingsView: View {
     private func startRecordingShortcut(for action: ShortcutAction) {
         stopRecordingShortcut()
         recordingShortcut = action
+        AppDelegate.shared?.shortcutRecorder = { combo in record(combo, for: action) }
         recordMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             MainActor.assumeIsolated {
-                defer { stopRecordingShortcut() }
-                guard event.keyCode != 53 else { return } // Esc cancels
                 let mods = HotKey.carbonModifiers(event.modifierFlags)
-                // Require cmd/ctrl/opt so plain typing can't become the shortcut.
-                guard mods & ~HotKey.shift != 0 else { return }
-                do {
-                    guard let delegate = AppDelegate.shared else { throw FBError.message("Meantime's shortcut handler isn't available. Reopen Meantime.") }
-                    try delegate.changeHotKey(action, to: KeyCombo(code: UInt32(event.keyCode), modifiers: mods,
-                                                                   label: HotKey.label(modifiers: mods, key: HotKey.keyName(event))))
-                } catch {
-                    model.hotKeyError = error.localizedDescription
-                }
+                // Esc cancels; require cmd/ctrl/opt so plain typing can't become the shortcut.
+                guard event.keyCode != 53, mods & ~HotKey.shift != 0 else { return stopRecordingShortcut() }
+                record(KeyCombo(code: UInt32(event.keyCode), modifiers: mods,
+                                label: HotKey.label(modifiers: mods, key: HotKey.keyName(event))), for: action)
             }
             return nil
         }
     }
 
+    private func record(_ combo: KeyCombo, for action: ShortcutAction) {
+        defer { stopRecordingShortcut() }
+        do {
+            guard let delegate = AppDelegate.shared else { throw FBError.message("Meantime's shortcut handler isn't available. Reopen Meantime.") }
+            try delegate.changeHotKey(action, to: combo)
+        } catch {
+            model.hotKeyError = error.localizedDescription
+        }
+    }
+
     private func stopRecordingShortcut() {
         recordingShortcut = nil
+        AppDelegate.shared?.shortcutRecorder = nil
         if let m = recordMonitor {
             NSEvent.removeMonitor(m)
             recordMonitor = nil

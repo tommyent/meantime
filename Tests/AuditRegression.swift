@@ -190,7 +190,17 @@ func checkAuditFindings() async throws {
     model.shortcuts[.panel] = nil
     model.persist()
     precondition(AppModel().shortcuts[.panel] == nil, "A cleared shortcut must stay cleared after relaunch")
-    print("PASS: shortcut conflict preserves the working registration; success replaces it; both shortcuts survive relaunch; Clear sticks")
+    let oldDefault = KeyCombo(code: 0x2E, modifiers: HotKey.control | HotKey.option | HotKey.cmd, label: "⌃⌥⌘M")
+    model.shortcuts[.toggle] = oldDefault
+    model.persist()
+    precondition(AppModel().shortcuts[.toggle] == oldDefault, "⌃⌥⌘M recorded in this version must survive relaunch")
+    var written050 = AppSupport.loadState()!
+    (written050.panelKeyCode, written050.panelKeyModifiers, written050.panelKeyLabel) = (nil, nil, nil)
+    try AppSupport.saveState(written050)
+    precondition(AppModel().shortcuts[.toggle] == nil, "0.5.0's saved default ⌃⌥⌘M must be dropped")
+    model.shortcuts = [.toggle: KeyCombo(code: 49, modifiers: HotKey.cmd, label: "⌘Space")]
+    model.persist()
+    print("PASS: shortcut conflict preserves the working registration; success replaces it; both shortcuts survive relaunch; Clear sticks; ⌃⌥⌘M dropped only from 0.5.0 files")
 
     let first = Data("first damaged timer".utf8), second = Data("second damaged timer".utf8)
     let oldRecovery = AppSupport.dir.appendingPathComponent("state.json.corrupt")

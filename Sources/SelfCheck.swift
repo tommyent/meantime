@@ -170,6 +170,15 @@ func runSelfCheck() {
         precondition(HotKey.label(modifiers: HotKey.cmd | HotKey.shift, key: HotKey.keyName(shifted)) == "⇧⌘7",
                      "shifted digit label: \(HotKey.keyName(shifted))")
     }
+    // Recorded through keyName, as Settings does: the layout's control codes must not reach the label.
+    for (code, chars, name) in [(122, "\u{f704}", "F1"), (126, "\u{f700}", "↑"), (51, "\u{7f}", "⌫"),
+                                (117, "\u{f728}", "⌦"), (115, "\u{f729}", "↖"), (116, "\u{f72c}", "⇞")] as [(UInt16, String, String)] {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                     windowNumber: 0, context: nil, characters: chars, charactersIgnoringModifiers: chars,
+                                     isARepeat: false, keyCode: code)!
+        precondition(HotKey.label(modifiers: HotKey.cmd, key: HotKey.keyName(event)) == "⌘" + name,
+                     "key \(code) label: \(HotKey.label(modifiers: HotKey.cmd, key: HotKey.keyName(event)).unicodeScalars.map { String($0.value, radix: 16) })")
+    }
     for (key, name) in [("\u{f700}", "↑"), ("\u{f701}", "↓"), ("\u{f702}", "←"), ("\u{f703}", "→"),
                         ("\u{f704}", "F1"), ("\u{f70f}", "F12"), ("\u{f726}", "F35"), ("\t", "⇥"), (" ", "Space")] {
         precondition(HotKey.label(modifiers: HotKey.control, key: key) == "⌃" + name)

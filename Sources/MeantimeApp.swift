@@ -111,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             colorModeObserver = model.$colorMode.sink { mode in self.applyColorMode(mode) }
             for (action, combo) in model.shortcuts {
                 do { try hotKeys[action]?.register(keyCode: combo.code, modifiers: combo.modifiers) }
-                catch { model.hotKeyError = error.localizedDescription }
+                catch { model.hotKeyError = "\(action.title): \(error.localizedDescription)" }
             }
         }
 
@@ -122,8 +122,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Set while Settings records a shortcut: a combo Meantime already holds is taken by macOS before Settings sees
+    /// the key, so its press is handed to the recorder instead of running.
+    @MainActor var shortcutRecorder: ((KeyCombo) -> Void)?
+
     @MainActor
-    private func runShortcut(_ action: ShortcutAction) {
+    func runShortcut(_ action: ShortcutAction) {
+        if let record = shortcutRecorder, let combo = model.shortcuts[action] { return record(combo) }
         switch action {
         case .toggle: model.toggle()
         case .panel: statusItemIsVisible ? togglePanel() : presentWindow()

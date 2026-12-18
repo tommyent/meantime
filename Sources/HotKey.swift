@@ -87,8 +87,12 @@ final class HotKey {
     }
 
     /// The key as printed on the keycap: charactersIgnoringModifiers keeps Shift, which turns ⇧7 into "&".
+    /// The layout gives F-keys, arrows, Home/End/Page keys and both Deletes as old control codes (F1 is 0x10), so those
+    /// come from charactersIgnoringModifiers, whose function-key values `label` names.
     static func keyName(_ event: NSEvent) -> String {
-        event.characters(byApplyingModifiers: []) ?? event.charactersIgnoringModifiers ?? "?"
+        guard let plain = event.characters(byApplyingModifiers: []), let scalar = plain.unicodeScalars.first,
+              scalar.value >= 0x20, scalar.value != 0x7f else { return event.charactersIgnoringModifiers ?? "?" }
+        return plain
     }
 
     static func label(modifiers: UInt32, key: String) -> String {

@@ -77,10 +77,10 @@ final class AppModel: ObservableObject {
         theme = s?.theme ?? .glass
         colorMode = s?.colorMode ?? .system
         // No shortcut until one is recorded: a default can take another app's (⌃⌥⌘M took Sukusho's Maximize),
-        // and 0.5.0 saved that default for everyone, so a saved ⌃⌥⌘M is dropped too.
+        // and 0.5.0 saved that default for everyone, so ⌃⌥⌘M in a file 0.5.0 wrote (no panel fields) is dropped too.
         var saved: [ShortcutAction: KeyCombo] = [:]
         saved[.toggle] = KeyCombo.saved(code: s?.hotKeyCode, modifiers: s?.hotKeyModifiers, label: s?.hotKeyLabel)
-            .flatMap { $0.isOldDefault ? nil : $0 }
+            .flatMap { $0.isOldDefault && s?.panelKeyCode == nil ? nil : $0 }
         saved[.panel] = KeyCombo.saved(code: s?.panelKeyCode, modifiers: s?.panelKeyModifiers, label: s?.panelKeyLabel)
         shortcuts = saved
         let authenticated = Secrets.token != nil
@@ -169,7 +169,9 @@ final class AppModel: ObservableObject {
                 hotKeyModifiers: toggle?.modifiers ?? KeyCombo.unregistrableModifiers,
                 hotKeyLabel: toggle?.label ?? "", roundMinutes: roundMinutes, roundDirection: roundDirection,
                 pushLog: pushLog, currentIndex: currentIndex, theme: theme, colorMode: colorMode,
-                panelKeyCode: panel?.code, panelKeyModifiers: panel?.modifiers, panelKeyLabel: panel?.label
+                // Always written, so a file without them is 0.5.0's.
+                panelKeyCode: panel?.code ?? 0, panelKeyModifiers: panel?.modifiers ?? KeyCombo.unregistrableModifiers,
+                panelKeyLabel: panel?.label ?? ""
             ))
             persistenceError = nil
             unsavedEntryId = nil
