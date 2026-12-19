@@ -500,7 +500,11 @@ pub fn entry_date_picker(
                         .unwrap_or((date.year, date.month));
                     ui.set_width(224.0);
                     ui.horizontal(|ui| {
-                        if ui.small_button("‹").clicked() {
+                        let can_prev_month = (vy, vm) > (1970, 1);
+                        if ui
+                            .add_enabled(can_prev_month, egui::Button::new("‹").small())
+                            .clicked()
+                        {
                             if vm == 1 {
                                 vy -= 1;
                                 vm = 12;
@@ -560,7 +564,9 @@ pub fn entry_date_picker(
                             }
                             let mut col = start_wd;
                             for day in 1..=total_days {
-                                let d = CivilDate::new(vy, vm, day).unwrap();
+                                let Some(d) = CivilDate::new(vy, vm, day) else {
+                                    continue;
+                                };
                                 let future = d > today;
                                 let selected = d == date;
                                 let fill = if selected {

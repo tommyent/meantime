@@ -93,6 +93,19 @@ fn build_tray_icon(
     tray_icon::Icon::from_rgba(ico.rgba, ico.width, ico.height)
 }
 
+fn tray_menu_lines(info_lines: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in info_lines {
+        for part in raw.lines() {
+            let trimmed = part.trim();
+            if !trimmed.is_empty() {
+                out.push(trimmed.replace('&', "&&"));
+            }
+        }
+    }
+    out
+}
+
 fn build_tray_menu(
     running: bool,
     pushing: bool,
@@ -111,7 +124,7 @@ fn build_tray_menu(
     );
     menu.append(&toggle)?;
     menu.append(&PredefinedMenuItem::separator())?;
-    for line in info_lines {
+    for line in tray_menu_lines(info_lines) {
         let info = MenuItem::new(line, false, None);
         menu.append(&info)?;
     }
@@ -133,7 +146,7 @@ enum AppEvent {
     ThemeChanged,
     Preview(PreviewCommand),
     ConnectDone(Result<(String, String, String), FbError>),
-    PullDone(Result<Catalog, FbError>),
+    PullDone(String, Result<Catalog, FbError>),
     PushDone(Box<PushSubmission>, Result<(i64, f64), FbError>),
 }
 
@@ -187,7 +200,7 @@ fn spawn_net_worker(
                     } else {
                         client.pull_catalog(&base_url, &token, SystemTime::now())
                     };
-                    let _ = tx.send(AppEvent::PullDone(res));
+                    let _ = tx.send(AppEvent::PullDone(token, res));
                     wake_root(&ctx);
                 }
                 NetRequest::Push(sub) => {
@@ -264,6 +277,7 @@ struct SharedState {
     settings_view: SettingsState,
     panel_open: bool,
     panel_was_focused: bool,
+    panel_closed_at: Option<Instant>,
     panel_anchor: Option<Rect>,
     settings_open: bool,
     focus_settings: bool,
@@ -360,6 +374,26 @@ impl MeantimeApp {
             }
         }
         ctx.request_repaint_of(Id::ROOT);
+        self.maybe_auto_pull();
+    }
+
+    fn maybe_auto_pull(&self) {
+        if self.stub_mode {
+            return;
+        }
+        let now = SystemTime::now();
+        let should = {
+            let mut st = self.shared.lock().unwrap();
+            if st.engine.should_auto_pull(now) {
+                st.engine.mark_auto_pull_attempted(now);
+                true
+            } else {
+                false
+            }
+        };
+        if should {
+            self.start_pull();
+        }
     }
 
     fn start_pull(&self) {
@@ -471,13 +505,29 @@ impl MeantimeApp {
         for ev in self.events.try_iter() {
             match ev {
                 AppEvent::TrayTogglePanel(anchor) => {
-                    let mut st = self.shared.lock().unwrap();
-                    if st.panel_open {
-                        st.panel_open = false;
-                    } else {
-                        st.panel_open = true;
-                        st.panel_was_focused = false;
-                        st.panel_anchor = anchor;
+                    let opened = {
+                        let mut st = self.shared.lock().unwrap();
+                        if st.panel_open {
+                            st.panel_open = false;
+                            st.panel_closed_at = Some(Instant::now());
+                            false
+                        } else if st
+                            .panel_closed_at
+                            .is_some_and(|t| t.elapsed() < Duration::from_millis(250))
+                        {
+                            // Focus loss on mouse-down just closed the panel; don't reopen on mouse-up.
+                            st.panel_closed_at = None;
+                            false
+                        } else {
+                            st.panel_open = true;
+                            st.panel_was_focused = false;
+                            st.panel_closed_at = None;
+                            st.panel_anchor = anchor;
+                            true
+                        }
+                    };
+                    if opened {
+                        self.maybe_auto_pull();
                     }
                     ctx.request_repaint_of(panel_id());
                 }
@@ -538,9 +588,16 @@ impl MeantimeApp {
                                 st.engine.toggle(SystemTime::now(), &self.clock);
                             }
                             ShortcutAction::Panel => {
-                                let mut st = self.shared.lock().unwrap();
-                                st.panel_open = !st.panel_open;
-                                st.panel_was_focused = false;
+                                let opened = {
+                                    let mut st = self.shared.lock().unwrap();
+                                    st.panel_open = !st.panel_open;
+                                    st.panel_was_focused = false;
+                                    st.panel_closed_at = None;
+                                    st.panel_open
+                                };
+                                if opened {
+                                    self.maybe_auto_pull();
+                                }
                             }
                         }
                     }
@@ -606,7 +663,7 @@ impl MeantimeApp {
                         }
                     }
                 }
-                AppEvent::PullDone(res) => {
+                AppEvent::PullDone(req_token, res) => {
                     let mut st = self.shared.lock().unwrap();
                     match res {
                         Ok(catalog) => {
@@ -630,7 +687,7 @@ impl MeantimeApp {
                         }
                         Err(err) => {
                             let text = err.to_string();
-                            st.engine.apply_pull_err(err);
+                            st.engine.apply_pull_err(&req_token, err);
                             if st.settings_open {
                                 st.settings_view.set_banner(
                                     format!("Connected, but Pull failed: {text}"),
@@ -678,10 +735,6 @@ impl eframe::App for MeantimeApp {
             };
             if surface_idle {
                 self.show_main_window(ctx, false);
-            }
-            let stale = self.shared.lock().unwrap().engine.catalog_is_stale(now);
-            if stale && !self.stub_mode {
-                self.start_pull();
             }
             ctx.request_repaint_of(Id::ROOT);
             if self.shared.lock().unwrap().panel_open {
@@ -806,6 +859,7 @@ impl eframe::App for MeantimeApp {
                     Some(false) if st.panel_was_focused => {
                         st.panel_open = false;
                         st.panel_was_focused = false;
+                        st.panel_closed_at = Some(Instant::now());
                         wake_root(ui.ctx());
                         return;
                     }
@@ -841,9 +895,18 @@ impl eframe::App for MeantimeApp {
             (st.settings_open, focus)
         };
         if settings_open {
+            let settings_size = if let Some(area_px) = areas.first().copied() {
+                let area_h = (area_px.height() / scale) - 64.0;
+                vec2(
+                    SETTINGS_SIZE.x,
+                    area_h.clamp(SETTINGS_MIN.y, SETTINGS_SIZE.y),
+                )
+            } else {
+                SETTINGS_SIZE
+            };
             let builder = egui::ViewportBuilder::default()
                 .with_title(SETTINGS_TITLE)
-                .with_inner_size(SETTINGS_SIZE)
+                .with_inner_size(settings_size)
                 .with_min_inner_size(SETTINGS_MIN)
                 .with_icon(eframe::icon_data::from_png_bytes(APP_ICON).expect("bundled icon"));
             let shared = self.shared.clone();
@@ -884,6 +947,7 @@ impl eframe::App for MeantimeApp {
 }
 
 fn main() -> eframe::Result {
+    let start_background = std::env::args().any(|a| a == "--background");
     let stub_choice = std::env::var_os("MEANTIME_STUB");
     let live_override = std::env::var_os("MEANTIME_LIVE").is_some_and(|v| v == "1" || v == "true");
     let stub_scenario =
@@ -892,8 +956,8 @@ fn main() -> eframe::Result {
     let clock = SystemClock;
     let now = SystemTime::now();
 
-    let (engine, guard) = if let Some(scenario) = stub_scenario {
-        (scenario.build_engine(now, &clock), None)
+    let (engine, guard, live_data_dir) = if let Some(scenario) = stub_scenario {
+        (scenario.build_engine(now, &clock), None, None)
     } else {
         let Some(dir) = data_dir() else {
             return Err(eframe::Error::AppCreation(Box::new(std::io::Error::other(
@@ -903,12 +967,17 @@ fn main() -> eframe::Result {
         let guard = match RunningGuard::acquire(&dir) {
             Ok(Some(g)) => g,
             Ok(None) => {
-                // Another Meantime instance is already running; exit quietly.
+                // Another Meantime instance is already running; wake its window and exit.
+                platform::signal_existing_instance(&dir);
                 return Ok(());
             }
             Err(e) => return Err(eframe::Error::AppCreation(Box::new(e))),
         };
-        (AppEngine::load(dir, now, &clock), Some(guard))
+        (
+            AppEngine::load(dir.clone(), now, &clock),
+            Some(guard),
+            Some(dir),
+        )
     };
 
     let options = eframe::NativeOptions {
@@ -916,6 +985,7 @@ fn main() -> eframe::Result {
             .with_title(WINDOW_TITLE)
             .with_inner_size(WINDOW_SIZE)
             .with_min_inner_size(WINDOW_MIN)
+            .with_visible(!start_background)
             .with_icon(eframe::icon_data::from_png_bytes(APP_ICON).expect("bundled icon")),
         #[cfg(windows)]
         wgpu_options: {
@@ -1045,6 +1115,15 @@ fn main() -> eframe::Result {
                 }
             }
 
+            if let Some(dir) = live_data_dir {
+                let tx_show = tx.clone();
+                let ctx_show = cc.egui_ctx.clone();
+                platform::watch_show_signal(&dir, move || {
+                    let _ = tx_show.send(AppEvent::OpenWindow);
+                    wake_root(&ctx_show);
+                });
+            }
+
             let settings_view = SettingsState::new(&engine);
             let initial_preview = PreviewView::requested();
             if initial_preview.is_some() {
@@ -1074,15 +1153,16 @@ fn main() -> eframe::Result {
                 settings_view,
                 panel_open: initial_preview == Some(PreviewView::Panel),
                 panel_was_focused: false,
+                panel_closed_at: None,
                 panel_anchor: None,
                 settings_open: initial_preview == Some(PreviewView::Settings),
                 focus_settings: false,
-                window_visible: true,
+                window_visible: !start_background,
                 quitting: false,
                 pending_actions: Vec::new(),
             }));
 
-            Ok(Box::new(MeantimeApp {
+            let app = MeantimeApp {
                 shared,
                 stub_mode,
                 _guard: guard,
@@ -1096,7 +1176,30 @@ fn main() -> eframe::Result {
                 net_tx,
                 last_tick: Instant::now(),
                 clock,
-            }))
+            };
+            app.maybe_auto_pull();
+            Ok(Box::new(app))
         }),
     )
+}
+
+#[cfg(test)]
+mod tray_tests {
+    use super::tray_menu_lines;
+
+    #[test]
+    fn tray_menu_escapes_ampersands_and_splits_multiline_notes() {
+        let lines = vec![
+            "Smith & Jones › Website".to_owned(),
+            "Design · First line\nSecond & final line\n\n".to_owned(),
+        ];
+        assert_eq!(
+            tray_menu_lines(&lines),
+            vec![
+                "Smith && Jones › Website",
+                "Design · First line",
+                "Second && final line",
+            ]
+        );
+    }
 }

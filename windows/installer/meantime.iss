@@ -81,12 +81,19 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Command: String;
+  AppPrefix: String;
 begin
   if CurUninstallStep = usUninstall then
   begin
     StopMeantime;
-    if RegQueryStringValue(HKCU, RunKey, 'Meantime', Command) and
-       (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(RemoveQuotes(Command))) = 1) then
-      RegDeleteValue(HKCU, RunKey, 'Meantime');
+    AppPrefix := Lowercase(ExpandConstant('{app}\'));
+    if RegQueryStringValue(HKCU, RunKey, 'Meantime', Command) then
+    begin
+      Command := Lowercase(Trim(Command));
+      if (Length(Command) > 0) and (Command[1] = '"') then
+        Delete(Command, 1, 1);
+      if Pos(AppPrefix, Command) = 1 then
+        RegDeleteValue(HKCU, RunKey, 'Meantime');
+    end;
   end;
 end;

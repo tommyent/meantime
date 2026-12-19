@@ -12,17 +12,31 @@ use meantime_core::ShortcutAction;
 /// Convert an egui key press into a Windows `KeyCombo` for the shortcut recorder.
 /// Requires Ctrl, Alt, or Win/Cmd so plain typing cannot become a global shortcut.
 pub fn combo_from_egui_key(key: Key, mods: Modifiers) -> Option<KeyCombo> {
+    #[cfg(windows)]
+    let win_down = mods.mac_cmd || win_key_down();
+    #[cfg(not(windows))]
+    let win_down = mods.mac_cmd;
+    combo_from_key_and_flags(key, mods.ctrl, mods.alt, mods.shift, win_down)
+}
+
+pub fn combo_from_key_and_flags(
+    key: Key,
+    ctrl: bool,
+    alt: bool,
+    shift: bool,
+    win: bool,
+) -> Option<KeyCombo> {
     let mut win_mods = 0u32;
-    if mods.ctrl {
+    if ctrl {
         win_mods |= KeyCombo::MOD_CONTROL;
     }
-    if mods.alt {
+    if alt {
         win_mods |= KeyCombo::MOD_ALT;
     }
-    if mods.shift {
+    if shift {
         win_mods |= KeyCombo::MOD_SHIFT;
     }
-    if mods.mac_cmd {
+    if win {
         win_mods |= KeyCombo::MOD_WIN;
     }
     if !KeyCombo::has_required_modifier(win_mods) {
@@ -139,6 +153,14 @@ pub fn work_area(monitor: egui::Rect) -> egui::Rect {
     monitor
 }
 
+#[cfg(not(windows))]
+pub fn signal_existing_instance(_data_dir: &std::path::Path) -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn watch_show_signal(_data_dir: &std::path::Path, _on_show: impl Fn() + Send + 'static) {}
+
 #[cfg(windows)]
 pub use win::*;
 
@@ -169,12 +191,19 @@ mod win {
     const WM_HOTKEY: u32 = 0x0312;
     const DWMWA_CAPTION_COLOR: u32 = 35;
     const DWMWA_TEXT_COLOR: u32 = 36;
+    const VK_LWIN: i32 = 0x5B;
+    const VK_RWIN: i32 = 0x5C;
+    const EVENT_MODIFY_STATE: u32 = 0x0002;
+    const INFINITE: u32 = 0xFFFF_FFFF;
+    const WAIT_OBJECT_0: u32 = 0;
 
     type TrayCallback = Box<dyn Fn(TrayMessage)>;
 
     thread_local! {
         static TRAY_HWND: Cell<Hwnd> = const { Cell::new(ptr::null_mut()) };
         static TRAY_CALLBACK: std::cell::RefCell<Option<TrayCallback>> = const { std::cell::RefCell::new(None) };
+        static ACTIVE_HOTKEYS: std::cell::RefCell<[(i32, Option<KeyCombo>); 2]> =
+            const { std::cell::RefCell::new([(0, None), (0, None)]) };
     }
 
     #[derive(Clone, Copy, Debug)]
@@ -239,6 +268,7 @@ mod win {
         fn GetLastInputInfo(plii: *mut LastInputInfo) -> i32;
         fn RegisterHotKey(hwnd: Hwnd, id: i32, fs_modifiers: u32, vk: u32) -> i32;
         fn UnregisterHotKey(hwnd: Hwnd, id: i32) -> i32;
+        fn GetAsyncKeyState(vkey: i32) -> i16;
         fn MonitorFromPoint(pt: i64, flags: u32) -> *mut c_void;
         fn GetMonitorInfoW(hmonitor: *mut c_void, lpmi: *mut MonitorInfo) -> i32;
     }
@@ -247,6 +277,63 @@ mod win {
     unsafe extern "system" {
         fn GetCurrentThreadId() -> u32;
         fn GetTickCount() -> u32;
+        fn CreateEventW(
+            attrs: *mut c_void,
+            manual_reset: i32,
+            initial_state: i32,
+            name: *const u16,
+        ) -> Hwnd;
+        fn OpenEventW(desired_access: u32, inherit_handle: i32, name: *const u16) -> Hwnd;
+        fn SetEvent(handle: Hwnd) -> i32;
+        fn WaitForSingleObject(handle: Hwnd, millis: u32) -> u32;
+        fn CloseHandle(handle: Hwnd) -> i32;
+    }
+
+    pub(super) fn win_key_down() -> bool {
+        unsafe { (GetAsyncKeyState(VK_LWIN) < 0) || (GetAsyncKeyState(VK_RWIN) < 0) }
+    }
+
+    fn show_event_name(data_dir: &std::path::Path) -> Vec<u16> {
+        let mut hash: u64 = 0xcbf29ce484222325;
+        for b in data_dir.to_string_lossy().to_lowercase().as_bytes() {
+            hash ^= u64::from(*b);
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+        wide(&format!(r"Local\MeantimeShowWindow_{hash:016x}"))
+    }
+
+    /// Wake an already-running Meantime instance for this data directory so it presents its window.
+    pub fn signal_existing_instance(data_dir: &std::path::Path) -> bool {
+        let name = show_event_name(data_dir);
+        let handle = unsafe { OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr()) };
+        if handle.is_null() {
+            return false;
+        }
+        let ok = unsafe { SetEvent(handle) } != 0;
+        unsafe { CloseHandle(handle) };
+        ok
+    }
+
+    /// Listen on a per-data-dir named Windows event so a second launch wakes the main window.
+    pub fn watch_show_signal(data_dir: &std::path::Path, on_show: impl Fn() + Send + 'static) {
+        let name = show_event_name(data_dir);
+        let handle = unsafe { CreateEventW(ptr::null_mut(), 0, 0, name.as_ptr()) };
+        if handle.is_null() {
+            return;
+        }
+        let raw = handle as usize;
+        std::thread::spawn(move || {
+            let h = raw as Hwnd;
+            loop {
+                let res = unsafe { WaitForSingleObject(h, INFINITE) };
+                if res == WAIT_OBJECT_0 {
+                    on_show();
+                } else {
+                    break;
+                }
+            }
+            unsafe { CloseHandle(h) };
+        });
     }
 
     #[link(name = "dwmapi")]
@@ -327,8 +414,8 @@ mod win {
                 }
                 WM_HOTKEY => {
                     let action = match w as i32 {
-                        1 => Some(ShortcutAction::Panel),
-                        2 => Some(ShortcutAction::Toggle),
+                        1 | 11 => Some(ShortcutAction::Panel),
+                        2 | 12 => Some(ShortcutAction::Toggle),
                         _ => None,
                     };
                     if let Some(action) = action {
@@ -345,6 +432,7 @@ mod win {
                     }
                     TRAY_HWND.set(ptr::null_mut());
                     TRAY_CALLBACK.with_borrow_mut(|cb| *cb = None);
+                    ACTIVE_HOTKEYS.with_borrow_mut(|slots| *slots = [(0, None), (0, None)]);
                 }
                 _ => {}
             }
@@ -357,22 +445,43 @@ mod win {
         }
     }
 
+    fn action_slot(action: ShortcutAction) -> usize {
+        match action {
+            ShortcutAction::Panel => 0,
+            ShortcutAction::Toggle => 1,
+        }
+    }
+
     pub fn register_hotkey(action: ShortcutAction, combo: &KeyCombo) -> Result<(), String> {
         let hwnd = TRAY_HWND.get();
         if hwnd.is_null() {
             return Err("Meantime's shortcut handler isn't available. Reopen Meantime.".into());
         }
-        let id = action.hotkey_id();
-        unsafe {
-            UnregisterHotKey(hwnd, id);
+        let slot = action_slot(action);
+        let (old_id, old_combo) = ACTIVE_HOTKEYS.with_borrow(|slots| slots[slot].clone());
+        if old_id != 0 && old_combo.as_ref() == Some(combo) {
+            return Ok(());
         }
-        let ok = unsafe { RegisterHotKey(hwnd, id, combo.modifiers | MOD_NOREPEAT, combo.vk) };
+        let base = action.hotkey_id();
+        let new_id = if old_id == base { base + 10 } else { base };
+        let ok = unsafe { RegisterHotKey(hwnd, new_id, combo.modifiers | MOD_NOREPEAT, combo.vk) };
         if ok != 0 {
+            if old_id != 0 {
+                unsafe {
+                    UnregisterHotKey(hwnd, old_id);
+                }
+            }
+            ACTIVE_HOTKEYS.with_borrow_mut(|slots| slots[slot] = (new_id, Some(combo.clone())));
             Ok(())
         } else {
             let code = io::Error::last_os_error();
+            let suffix = if old_id != 0 {
+                " The previous shortcut has been kept."
+            } else {
+                " Choose another shortcut in Settings."
+            };
             Err(format!(
-                "Couldn't register {} ({code}). It may be in use by another app. Choose another shortcut in Settings.",
+                "Couldn't register {} ({code}). It may be in use by another app.{suffix}",
                 combo.label
             ))
         }
@@ -380,9 +489,21 @@ mod win {
 
     pub fn unregister_hotkey(action: ShortcutAction) {
         let hwnd = TRAY_HWND.get();
+        let slot = action_slot(action);
+        let old_id = ACTIVE_HOTKEYS.with_borrow_mut(|slots| {
+            let id = slots[slot].0;
+            slots[slot] = (0, None);
+            id
+        });
         if !hwnd.is_null() {
-            unsafe {
-                UnregisterHotKey(hwnd, action.hotkey_id());
+            if old_id != 0 {
+                unsafe {
+                    UnregisterHotKey(hwnd, old_id);
+                }
+            } else {
+                unsafe {
+                    UnregisterHotKey(hwnd, action.hotkey_id());
+                }
             }
         }
     }
@@ -608,12 +729,20 @@ mod win {
         let Ok(exe) = std::env::current_exe() else {
             return false;
         };
-        let command: Vec<u16> = Some(34)
+        let bare: Vec<u16> = Some(34)
             .into_iter()
             .chain(exe.as_os_str().encode_wide())
             .chain([34, 0])
             .collect();
-        result == 0 && value.get(..bytes as usize / 2) == Some(command.as_slice())
+        let with_bg: Vec<u16> = Some(34)
+            .into_iter()
+            .chain(exe.as_os_str().encode_wide())
+            .chain("\"".encode_utf16())
+            .chain(" --background".encode_utf16())
+            .chain(Some(0))
+            .collect();
+        let actual = value.get(..bytes as usize / 2);
+        result == 0 && (actual == Some(with_bg.as_slice()) || actual == Some(bare.as_slice()))
     }
 
     pub fn launch_at_login(enable: bool) -> io::Result<()> {
@@ -622,7 +751,7 @@ mod win {
         if enable {
             let mut quoted = std::ffi::OsString::from("\"");
             quoted.push(std::env::current_exe()?);
-            quoted.push("\"");
+            quoted.push("\" --background");
             cmd.args(["add", &key, "/v", "Meantime", "/t", "REG_SZ", "/d"])
                 .arg(quoted);
         } else {
@@ -651,5 +780,16 @@ mod shortcut_tests {
         assert_eq!(c.vk, 0x4D);
         assert_eq!(c.modifiers, KeyCombo::MOD_CONTROL | KeyCombo::MOD_ALT);
         assert_eq!(c.label, "Ctrl+Alt+M");
+
+        let win_ctrl = combo_from_key_and_flags(Key::M, true, false, false, true).unwrap();
+        assert_eq!(
+            win_ctrl.modifiers,
+            KeyCombo::MOD_CONTROL | KeyCombo::MOD_WIN
+        );
+        assert_eq!(win_ctrl.label, "Ctrl+Win+M");
+
+        let win_only = combo_from_key_and_flags(Key::T, false, true, false, true).unwrap();
+        assert_eq!(win_only.modifiers, KeyCombo::MOD_ALT | KeyCombo::MOD_WIN);
+        assert_eq!(win_only.label, "Alt+Win+T");
     }
 }

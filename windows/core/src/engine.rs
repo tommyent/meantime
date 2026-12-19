@@ -60,6 +60,7 @@ pub struct AppEngine {
     unsaved_entry_id: Option<i64>,
     pub pushing: bool,
     pub pulling: bool,
+    last_auto_pull_attempt: Option<SystemTime>,
 
     pub undo_message: Option<String>,
     undo_draft: Option<TimerDraft>,
@@ -166,6 +167,7 @@ impl AppEngine {
             unsaved_entry_id: None,
             pushing: false,
             pulling: false,
+            last_auto_pull_attempt: None,
             undo_message: None,
             undo_draft: None,
             undo_index: 0,
@@ -1042,7 +1044,8 @@ impl AppEngine {
     pub fn finish_push_err(&mut self, sub: PushSubmission, err: FbError) {
         self.pushing = false;
         let uncertain = matches!(err, FbError::SubmissionUncertain(_));
-        if matches!(err, FbError::Unauthorized) {
+        if matches!(err, FbError::Unauthorized) && self.secrets.token() == Some(sub.token.as_str())
+        {
             let _ = self.secrets.clear_token_keeping_server();
         }
         if !uncertain && let Some(t) = self.timers.iter_mut().find(|t| t.id == sub.timer_id) {
@@ -1073,6 +1076,7 @@ impl AppEngine {
         business_name: String,
     ) -> Result<(), String> {
         let previous = self.secrets.server().map(str::to_owned);
+        self.last_auto_pull_attempt = None;
         self.secrets
             .set_connection(server.clone(), token, business_name)?;
         if previous.as_deref() != Some(server.as_str()) {
@@ -1108,6 +1112,7 @@ impl AppEngine {
     pub fn apply_pull_ok(&mut self, catalog: Catalog) -> Result<(), String> {
         self.pulling = false;
         self.pull_error = None;
+        self.last_auto_pull_attempt = None;
         if let Some(dir) = &self.data_dir {
             save_catalog(dir, &catalog).map_err(|e| format!("Couldn't save catalog: {e}"))?;
         }
@@ -1116,9 +1121,9 @@ impl AppEngine {
         Ok(())
     }
 
-    pub fn apply_pull_err(&mut self, err: FbError) {
+    pub fn apply_pull_err(&mut self, request_token: &str, err: FbError) {
         self.pulling = false;
-        if matches!(err, FbError::Unauthorized) {
+        if matches!(err, FbError::Unauthorized) && self.secrets.token() == Some(request_token) {
             let _ = self.secrets.clear_token_keeping_server();
         }
         self.pull_error = Some(err.to_string());
@@ -1132,6 +1137,22 @@ impl AppEngine {
             None => true,
             Some(pulled) => crate::time::secs_between(pulled, now) >= 86_400.0,
         }
+    }
+
+    /// Automatic background pull cooldown: prevents repeated requests if Freshbos is unreachable
+    /// or returning errors while the catalog is stale. Manual Pull bypasses this check.
+    pub fn should_auto_pull(&self, now: SystemTime) -> bool {
+        if !self.catalog_is_stale(now) {
+            return false;
+        }
+        match self.last_auto_pull_attempt {
+            None => true,
+            Some(last) => crate::time::secs_between(last, now) >= 300.0,
+        }
+    }
+
+    pub fn mark_auto_pull_attempted(&mut self, now: SystemTime) {
+        self.last_auto_pull_attempt = Some(now);
     }
 
     pub fn log_out(&mut self) -> Result<(), String> {
@@ -1337,5 +1358,46 @@ mod tests {
         assert_eq!(engine.live().project_id, None);
         assert_eq!(engine.live().accumulated, 120.0);
         assert_eq!(engine.live().note, "Keep this note");
+    }
+
+    #[test]
+    fn failed_auto_pull_backs_off_and_preserves_error() {
+        let t0 = parse_iso8601("2026-12-18T15:00:00Z").unwrap();
+        let mut engine = test_engine(t0);
+        engine.catalog.pulled_at = None;
+        assert!(engine.should_auto_pull(t0));
+
+        engine.mark_auto_pull_attempted(t0);
+        engine.pulling = true;
+        engine.apply_pull_err("fbos_test", FbError::Message("Freshbos 500: down".into()));
+        assert_eq!(engine.pull_error.as_deref(), Some("Freshbos 500: down"));
+
+        // Subsequent checks within 5 minutes do not re-trigger auto-pull.
+        let t1 = try_add_secs(t0, 1.0).unwrap();
+        let t2 = try_add_secs(t0, 299.0).unwrap();
+        assert!(!engine.should_auto_pull(t1));
+        assert!(!engine.should_auto_pull(t2));
+        assert_eq!(engine.pull_error.as_deref(), Some("Freshbos 500: down"));
+
+        // After 5 minutes, auto-pull is allowed again.
+        let t3 = try_add_secs(t0, 300.0).unwrap();
+        assert!(engine.should_auto_pull(t3));
+    }
+
+    #[test]
+    fn stale_401_does_not_clear_newer_token() {
+        let t0 = parse_iso8601("2026-12-18T15:00:00Z").unwrap();
+        let mut engine = test_engine(t0);
+        engine
+            .apply_connect_ok(
+                "https://books.example.com".into(),
+                "fbos_newer".into(),
+                "Acme".into(),
+            )
+            .unwrap();
+        engine.apply_pull_err("fbos_older", FbError::Unauthorized);
+        assert_eq!(engine.secrets.token(), Some("fbos_newer"));
+        engine.apply_pull_err("fbos_newer", FbError::Unauthorized);
+        assert_eq!(engine.secrets.token(), None);
     }
 }
