@@ -2,6 +2,8 @@
 
 The Windows version of [Meantime](../README.md): a lightweight notification-area timer that logs billable time to [Freshbos](https://github.com/wesbos/freshbos).
 
+<p align="center"><img src="../docs/images/windows-panel-light.png" width="380" alt="Meantime's timer panel on Windows 11 in Light mode"> <img src="../docs/images/windows-window-dark.png" width="380" alt="The full Meantime window on Windows 11 in Dark mode"></p>
+
 Meantime for Windows is an unsigned alpha and does not check for updates yet.
 
 Windows 10 or later. x64 or ARM64.
@@ -56,6 +58,8 @@ Open Settings with the gear icon in the panel or the window.
 - **Freshbos:** your Freshbos address and personal access token (see below).
 - **Timer:** idle warning minutes (0 turns it off), rounding on push (none, 15, or 30 minutes; nearest, always up, or always down), global shortcuts for opening the panel and starting or pausing the timer, and **Launch at login**.
 - **Appearance:** Mode (**System**, **Light**, or **Dark**).
+
+<p align="center"><img src="../docs/images/windows-settings-light.png" width="420" alt="Meantime Settings on Windows 11 in Light mode"></p>
 
 ## Connect Freshbos
 
