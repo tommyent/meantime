@@ -2,27 +2,39 @@
 
 # Meantime
 
-A menu bar timer for macOS that logs billable time to [Freshbos](https://github.com/wesbos/freshbos).
+A menu bar and notification-area timer for macOS and Windows that logs billable time to [Freshbos](https://github.com/wesbos/freshbos).
 
-<p align="center"><img src="docs/images/panel-glass-light.jpg" width="460" alt="Meantime's timer panel under the menu bar clock, with a running timer for Northwind Studio and two paused timers"></p>
+<p align="center"><img src="docs/images/panel-glass-light.jpg" width="460" alt="Meantime's timer panel under the macOS menu bar clock, with a running timer for Northwind Studio and two paused timers"></p>
 
-Meantime is in beta. Download it from [Releases](https://github.com/tommyent/meantime/releases).
+Download Meantime from [Releases](https://github.com/tommyent/meantime/releases).
 
-macOS 26 or later, Apple silicon.
+- **macOS (beta):** macOS 26 or later, Apple silicon.
+- **Windows (unsigned alpha):** Windows 10 or later, x64 or ARM64 — see [windows/README.md](windows/README.md) for Windows setup and details.
 
 ## What it does
 
 - Run one timer per task, each with a client, project, optional service and notes. Switching to another timer pauses the running one.
-- Open the timer panel, or start and pause the current timer, from any app with shortcuts you set in Settings.
+- Start and pause the current timer from any app with a shortcut you set in Settings (Windows also includes a shortcut to open the timer panel).
 - Push a timer's time to Freshbos as a time entry, optionally rounded to 15 or 30 minutes (up, down or to the nearest).
 - Get a warning when you've been idle with a timer running, and remove the idle time.
 - See what you've pushed today under the title.
-- Choose a Glass or Solid look, and light, dark or your Mac's own setting.
+- Choose a Glass or Solid look on macOS (Solid on Windows), and light, dark or your system's own setting.
 - Launch at login, if you turn it on in Settings.
 
-<p align="center"><img src="docs/images/window-glass-light.jpg" width="380" alt="The full Meantime window in Glass, light"> <img src="docs/images/window-solid-dark.png" width="380" alt="The full Meantime window in Solid, dark"></p>
+<p align="center"><img src="docs/images/window-glass-light.jpg" width="380" alt="The full Meantime window on macOS in Glass, light"> <img src="docs/images/window-solid-dark.png" width="380" alt="The full Meantime window on macOS in Solid, dark"></p>
 
-## Install
+## Windows
+
+Meantime for Windows is an unsigned alpha (no automatic updates yet) with the same timers, Freshbos push and rounding, idle warning, global shortcuts, Light/Dark/System mode, and Launch at login, living in the Windows notification area.
+
+<p align="center"><img src="docs/images/windows-panel-light.png" width="380" alt="Meantime's timer panel on Windows 11 in Light mode"> <img src="docs/images/windows-window-dark.png" width="380" alt="The full Meantime window on Windows 11 in Dark mode"></p>
+
+1. Download the per-user Setup file (`Meantime-Windows-…-Setup.exe`, one installer for x64 and ARM64) or a zip from [Releases](https://github.com/tommyent/meantime/releases).
+2. Run Setup and open Meantime from the Start menu. Closing the window keeps Meantime running in the notification area.
+
+See [windows/README.md](windows/README.md) for SmartScreen guidance, Windows shortcuts, data layout, and building from source.
+
+## Install on macOS
 
 1. Download the Meantime disk image (`.dmg`) from [Releases](https://github.com/tommyent/meantime/releases).
 2. Open it and drag Meantime to Applications.
@@ -46,18 +58,18 @@ Meantime offers to check for updates by itself. To check now, choose **Check for
 Open Settings with the gear in the panel or the window.
 
 - **Freshbos:** your Freshbos address and token (see below).
-- **Timer:** rounding on push (none, 15 or 30 minutes; nearest, always up or always down), the idle warning, the shortcuts to open the panel and to start or pause the timer, and Launch at login.
+- **Timer:** rounding on push (none, 15 or 30 minutes; nearest, always up or always down), the idle warning, the shortcut to start or pause the timer, and Launch at login.
 - **Appearance:** Theme (Glass or Solid) for the window and the panel, and Mode (System, Light or Dark).
 
 <p align="center"><img src="docs/images/panel-solid-dark.jpg" width="400" alt="The timer panel in Solid, dark"></p>
 
 ## Connect Freshbos
 
-1. In Freshbos, open **Settings → API & MCP Server** and choose **Create token**. Copy the token; it starts with `fbos_`.
-2. Open Meantime from its menu bar clock, click the gear for Settings, and enter your Freshbos address and the token.
+1. In Freshbos, open **Settings → AI Assistants & MCP → Personal Access Tokens** and choose **Create token**. Copy the token; it starts with `fbos_`.
+2. Open Meantime from the menu bar clock (macOS) or notification area (Windows), click the gear for Settings, and enter your Freshbos address and the token.
 3. Choose **Connect**. Meantime loads your clients, projects and services; **Pull from Freshbos** in the toolbar refreshes them later.
 
-The address must use https, except `http://localhost` for a Freshbos running on your own Mac.
+The address must use https, except `http://localhost` for a Freshbos running on your own computer.
 
 ## Build
 

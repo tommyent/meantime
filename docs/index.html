@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Meantime — macOS menu bar timer for Freshbos</title>
-  <meta name="description" content="A macOS menu bar timer that logs billable time to Freshbos. Free beta DMG for macOS 26 or later on Apple silicon.">
+  <title>Meantime — Menu bar &amp; tray timer for Freshbos</title>
+  <meta name="description" content="A menu bar and notification-area timer for macOS and Windows that logs billable time to Freshbos.">
   <link rel="icon" href="images/icon.png">
   <style>
     :root {
@@ -286,10 +286,46 @@
       aspect-ratio: 1123 / 1320;
     }
 
+    .shot-slot--win {
+      max-width: 420px;
+      background: transparent;
+    }
+
     .shot-slot img {
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+
+    .shot-slot--win img {
+      height: auto;
+      object-fit: contain;
+    }
+
+    .win-notes {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+      margin-top: 40px;
+    }
+
+    .win-note {
+      padding-top: 20px;
+      border-top: 1px solid var(--border-strong);
+    }
+
+    .win-note h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .win-note p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--ink-secondary);
     }
 
     /* Section base */
@@ -602,6 +638,10 @@
       .steps-grid {
         grid-template-columns: 1fr;
       }
+
+      .win-notes {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (max-width: 640px) {
@@ -675,10 +715,11 @@
       <nav class="nav-links" aria-label="Primary">
         <a href="#workflow">Workflow</a>
         <a href="#appearance">Appearance</a>
+        <a href="#windows">Windows</a>
         <a href="#freshbos">Freshbos</a>
         <a href="https://github.com/tommyent/meantime/releases">Releases</a>
       </nav>
-      <a class="btn btn--primary btn--nav" href="https://github.com/tommyent/meantime/releases">Download beta</a>
+      <a class="btn btn--primary btn--nav" href="https://github.com/tommyent/meantime/releases">Download</a>
     </div>
   </header>
 
@@ -686,13 +727,13 @@
     <section class="hero" id="top">
       <div class="wrap hero-grid">
         <div class="hero-head">
-          <h1>A macOS menu bar timer for Freshbos.</h1>
-          <p class="hero-lede">Run one timer per task from the menu bar, reach it from any app with your own shortcuts, and push billable entries straight to Freshbos.</p>
+          <h1>A lightweight timer for Freshbos, on macOS and Windows.</h1>
+          <p class="hero-lede">Run one timer per task from the menu bar or notification area, control it from any app with your own shortcut, and push billable entries straight to Freshbos.</p>
           <div class="hero-actions">
-            <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases">Download beta DMG</a>
-            <a class="btn btn--ghost" href="#freshbos">Connect Freshbos</a>
+            <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases">Download for macOS &amp; Windows</a>
+            <a class="btn btn--ghost" href="#windows">Windows alpha</a>
           </div>
-          <p class="hero-meta">Free beta DMG · macOS 26 or later · Apple silicon</p>
+          <p class="hero-meta">macOS beta (macOS 26+, Apple silicon) · Windows unsigned alpha (Windows 10+, x64 &amp; ARM64)</p>
         </div>
 
         <div class="hero-stage">
@@ -717,8 +758,8 @@
               <p>Assign a client, project, optional service, and notes to each timer. Switching to another timer pauses the running one automatically.</p>
             </li>
             <li class="feature-item">
-              <h3>Shortcuts that work from any app</h3>
-              <p>Set shortcuts in Settings to open the timer panel or to start and pause your active timer, from any app.</p>
+              <h3>Start and pause from any app</h3>
+              <p>Set a global shortcut in Settings to start or pause your active timer from any app (Windows also includes a shortcut to open the timer panel).</p>
             </li>
             <li class="feature-item">
               <h3>Push to Freshbos with optional rounding</h3>
@@ -774,7 +815,53 @@
       </div>
     </section>
 
-    <section class="section section--white" id="freshbos">
+    <section class="section section--white" id="windows">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Also available for Windows</h2>
+          <p class="section-lede">An unsigned alpha for Windows 10 or later (x64 and ARM64) with the same task timers, rounding, idle warning, global shortcuts, and Freshbos sync — built for the Windows notification area.</p>
+        </div>
+
+        <div class="appearance-band">
+          <div class="appearance-pane appearance-pane--light">
+            <div class="appearance-pane__head">
+              <h3>Notification-area panel · Light</h3>
+              <p>Click the pie icon beside the clock for the compact timer panel, or right-click to start, pause, open, or quit.</p>
+            </div>
+            <div class="shot-slot shot-slot--win">
+              <img src="images/windows-panel-light.png" alt="Meantime timer panel on Windows 11 in Light mode">
+            </div>
+          </div>
+
+          <div class="appearance-pane appearance-pane--dark">
+            <div class="appearance-pane__head">
+              <h3>Full window · Dark</h3>
+              <p>Follows Windows' light or dark setting, or pin Light or Dark mode in Settings.</p>
+            </div>
+            <div class="shot-slot shot-slot--win">
+              <img src="images/windows-window-dark.png" alt="Meantime full window on Windows 11 in Dark mode">
+            </div>
+          </div>
+        </div>
+
+        <div class="win-notes">
+          <div class="win-note">
+            <h3>One per-user Setup or zip</h3>
+            <p>A single installer covers both x64 and ARM64 without asking for an administrator, or unzip a portable build from <a class="inline-link" href="https://github.com/tommyent/meantime/releases">Releases</a>.</p>
+          </div>
+          <div class="win-note">
+            <h3>Protected token storage</h3>
+            <p>Your Freshbos personal access token is stored per user under <code>%APPDATA%\Meantime</code> and encrypted at rest with Windows DPAPI.</p>
+          </div>
+          <div class="win-note">
+            <h3>Unsigned alpha notes</h3>
+            <p>Windows builds are unsigned and do not check for updates yet. See the <a class="inline-link" href="https://github.com/tommyent/meantime/blob/main/windows/README.md">Windows guide</a> for SmartScreen steps and keyboard shortcuts.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--tint" id="freshbos">
       <div class="wrap">
         <div class="section-head">
           <h2>Connect your Freshbos server in three steps</h2>
@@ -785,17 +872,17 @@
           <div class="step-block">
             <span class="step-num">01</span>
             <h3>Create an API token</h3>
-            <p>In Freshbos, open Settings → API &amp; MCP Server and create a personal access token starting with <code>fbos_</code>.</p>
+            <p>In Freshbos, open Settings → AI Assistants &amp; MCP → Personal Access Tokens and create a token starting with <code>fbos_</code>.</p>
           </div>
           <div class="step-block">
             <span class="step-num">02</span>
             <h3>Sign in from Meantime</h3>
-            <p>Click the menu bar clock, open Settings, paste your Freshbos address and token, and choose Connect.</p>
+            <p>Open Meantime from the menu bar clock or notification area, open Settings, paste your Freshbos address and token, and choose Connect.</p>
           </div>
           <div class="step-block">
             <span class="step-num">03</span>
             <h3>Pull clients and push time</h3>
-            <p>Meantime loads your clients, projects, and services. Use Pull from Freshbos in the toolbar anytime to refresh them.</p>
+            <p>Meantime loads your clients, projects, and services. Use the Pull button in the toolbar anytime to refresh them.</p>
           </div>
         </div>
       </div>
@@ -807,13 +894,13 @@
           <img class="app-icon app-icon--lg" src="images/icon.png" width="64" height="64" alt="">
           <div>
             <h2>Track what happens in the meantime.</h2>
-            <p>Download the free beta disk image from GitHub Releases and drag Meantime into Applications. After that, Meantime offers to check for new betas itself.</p>
+            <p>Download the macOS beta disk image or the Windows unsigned alpha Setup and zips from GitHub Releases. The macOS beta offers to check for updates itself; Windows builds do not check for updates yet.</p>
           </div>
         </div>
 
         <div class="close-actions">
-          <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases">Download beta DMG</a>
-          <span class="close-req">macOS 26 or later, Apple silicon</span>
+          <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases">Download from Releases</a>
+          <span class="close-req">macOS 26+ (Apple silicon) · Windows 10+ (x64 &amp; ARM64)</span>
         </div>
       </div>
     </section>
@@ -821,9 +908,10 @@
 
   <footer class="site-footer">
     <div class="wrap footer-row">
-      <span>Meantime · Free beta for macOS 26 or later (Apple silicon)</span>
+      <span>Meantime · macOS beta &amp; Windows unsigned alpha</span>
       <div class="footer-links">
-        <a href="https://github.com/tommyent/meantime/releases">Download beta</a>
+        <a href="https://github.com/tommyent/meantime/releases">Releases</a>
+        <a href="https://github.com/tommyent/meantime/blob/main/windows/README.md">Windows guide</a>
         <a href="https://github.com/wesbos/freshbos">Freshbos</a>
       </div>
     </div>

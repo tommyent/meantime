@@ -1,0 +1,9 @@
+[package]
+name = "meantime-core"
+description = "Meantime for Windows: timer state, rounding, Freshbos API client, and storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
