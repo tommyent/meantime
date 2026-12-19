@@ -6,7 +6,7 @@ A menu bar and notification-area timer for macOS and Windows that logs billable 
 
 <p align="center"><img src="docs/images/panel-glass-light.jpg" width="460" alt="Meantime's timer panel under the macOS menu bar clock, with a running timer for Northwind Studio and two paused timers"></p>
 
-Download Meantime from [Releases](https://github.com/tommyent/meantime/releases).
+Download Meantime from Releases: [macOS](https://github.com/tommyent/meantime/releases/latest) or [Windows](https://github.com/tommyent/meantime/releases/tag/windows-v0.1.0).<!-- Update the Windows tag with the next Windows release. -->
 
 - **macOS (beta):** macOS 26 or later, Apple silicon.
 - **Windows (unsigned beta):** Windows 10 or later, x64 or ARM64 — see [windows/README.md](windows/README.md) for Windows setup and details.
@@ -29,14 +29,14 @@ Meantime for Windows is an unsigned beta (no automatic updates yet) with the sam
 
 <p align="center"><img src="docs/images/windows-panel-light.png" width="380" alt="Meantime's timer panel on Windows 11 in Light mode"> <img src="docs/images/windows-window-dark.png" width="380" alt="The full Meantime window on Windows 11 in Dark mode"></p>
 
-1. Download the per-user Setup file (`Meantime-Windows-…-Setup.exe`, one installer for x64 and ARM64) or a zip from [Releases](https://github.com/tommyent/meantime/releases).
+1. Download the per-user Setup file (`Meantime-Windows-…-Setup.exe`, one installer for x64 and ARM64) or a zip from [Releases](https://github.com/tommyent/meantime/releases/tag/windows-v0.1.0).<!-- Update this tag with the next Windows release. -->
 2. Run Setup and open Meantime from the Start menu. Closing the window keeps Meantime running in the notification area.
 
 See [windows/README.md](windows/README.md) for SmartScreen guidance, Windows shortcuts, data layout, and building from source.
 
 ## Install on macOS
 
-1. Download the Meantime disk image (`.dmg`) from [Releases](https://github.com/tommyent/meantime/releases).
+1. Download the Meantime disk image (`.dmg`) from [Releases](https://github.com/tommyent/meantime/releases/latest).
 2. Open it and drag Meantime to Applications.
 3. Open Meantime from Applications. When macOS asks whether to open an app downloaded from the internet, choose **Open**.
 

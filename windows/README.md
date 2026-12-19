@@ -20,7 +20,7 @@ Windows 10 or later. x64 or ARM64.
 
 ## Run it
 
-1. On the [Releases page](https://github.com/tommyent/meantime/releases), download the Setup file. Its name ends in `-Setup.exe`, and it is the same file for x64 and ARM64.
+1. On the [Releases page](https://github.com/tommyent/meantime/releases/tag/windows-v0.1.0), download the Setup file. Its name ends in `-Setup.exe`, and it is the same file for x64 and ARM64.<!-- Update this tag with the next Windows release. -->
 2. Open it and choose **Install**. When it is done, open Meantime from the Start menu.
 3. Closing the Meantime window keeps Meantime running in the notification area (click the **^** beside the clock if Windows hides it).
 

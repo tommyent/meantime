@@ -579,6 +579,12 @@
       gap: 10px;
     }
 
+    .close-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
     .close-req {
       font-size: 13px;
       color: var(--dark-muted);
@@ -697,6 +703,7 @@
       }
 
       .close-actions,
+      .close-buttons,
       .close-actions .btn {
         width: 100%;
       }
@@ -719,7 +726,7 @@
         <a href="#freshbos">Freshbos</a>
         <a href="https://github.com/tommyent/meantime/releases">Releases</a>
       </nav>
-      <a class="btn btn--primary btn--nav" href="https://github.com/tommyent/meantime/releases">Download</a>
+      <a class="btn btn--primary btn--nav" href="#download">Download</a>
     </div>
   </header>
 
@@ -730,8 +737,9 @@
           <h1>A lightweight timer for Freshbos, on macOS and Windows.</h1>
           <p class="hero-lede">Run one timer per task from the menu bar or notification area, control it from any app with your own shortcut, and push billable entries straight to Freshbos.</p>
           <div class="hero-actions">
-            <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases">Download for macOS &amp; Windows</a>
-            <a class="btn btn--ghost" href="#windows">Windows beta</a>
+            <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases/latest">Download for Mac</a>
+            <!-- Update this tag with the next Windows release. -->
+            <a class="btn btn--ghost" href="https://github.com/tommyent/meantime/releases/tag/windows-v0.1.0">Download for Windows</a>
           </div>
           <p class="hero-meta">macOS beta (macOS 26+, Apple silicon) · Windows unsigned beta (Windows 10+, x64 &amp; ARM64)</p>
         </div>
@@ -847,7 +855,7 @@
         <div class="win-notes">
           <div class="win-note">
             <h3>One per-user Setup or zip</h3>
-            <p>A single installer covers both x64 and ARM64 without asking for an administrator, or unzip a portable build from <a class="inline-link" href="https://github.com/tommyent/meantime/releases">Releases</a>.</p>
+            <p>A single installer covers both x64 and ARM64 without asking for an administrator, or unzip a portable build from <!-- Update this tag with the next Windows release. --><a class="inline-link" href="https://github.com/tommyent/meantime/releases/tag/windows-v0.1.0">Releases</a>.</p>
           </div>
           <div class="win-note">
             <h3>Protected token storage</h3>
@@ -888,7 +896,7 @@
       </div>
     </section>
 
-    <section class="close-section">
+    <section class="close-section" id="download">
       <div class="wrap close-inner">
         <div class="close-copy">
           <img class="app-icon app-icon--lg" src="images/icon.png" width="64" height="64" alt="">
@@ -899,7 +907,11 @@
         </div>
 
         <div class="close-actions">
-          <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases">Download from Releases</a>
+          <div class="close-buttons">
+            <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases/latest">Download for Mac</a>
+            <!-- Update this tag with the next Windows release. -->
+            <a class="btn btn--ghost" href="https://github.com/tommyent/meantime/releases/tag/windows-v0.1.0">Download for Windows</a>
+          </div>
           <span class="close-req">macOS 26+ (Apple silicon) · Windows 10+ (x64 &amp; ARM64)</span>
         </div>
       </div>
