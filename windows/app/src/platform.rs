@@ -584,6 +584,16 @@ mod win {
         true
     }
 
+    pub fn hide_window(title: &str) -> bool {
+        let Some(hwnd) = window_named(title) else {
+            return false;
+        };
+        unsafe {
+            ShowWindow(hwnd, 0); // SW_HIDE
+        }
+        true
+    }
+
     #[derive(Clone, Copy, PartialEq, Eq)]
     struct TitleBarAppearance {
         theme: SystemTheme,

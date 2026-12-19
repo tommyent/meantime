@@ -305,6 +305,8 @@ struct MeantimeApp {
     net_tx: mpsc::Sender<NetRequest>,
     last_tick: Instant,
     clock: SystemClock,
+    pending_background_hide: bool,
+    root_frames: u8,
 }
 
 impl MeantimeApp {
@@ -719,6 +721,25 @@ impl eframe::App for MeantimeApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.process_events(ctx);
         self.process_pending_actions(ctx);
+
+        // eframe 0.38 calls window.set_visible(true) at the end of frame 0 (post_rendering),
+        // ignoring ViewportBuilder::with_visible(false). Request a second frame immediately and
+        // hide the root window once post_rendering has run so --background launches stay in tray.
+        if self.pending_background_hide {
+            if self.root_frames == 0 {
+                ctx.request_repaint_of(Id::ROOT);
+            } else {
+                self.pending_background_hide = false;
+                if !self.shared.lock().unwrap().window_visible {
+                    ctx.send_viewport_cmd_to(Id::ROOT, Cmd::Visible(false));
+                    #[cfg(windows)]
+                    {
+                        platform::hide_window(WINDOW_TITLE);
+                    }
+                }
+            }
+        }
+        self.root_frames = self.root_frames.saturating_add(1);
 
         // 1-second timer tick and idle monitor.
         if self.last_tick.elapsed() >= Duration::from_secs(1) {
@@ -1176,6 +1197,8 @@ fn main() -> eframe::Result {
                 net_tx,
                 last_tick: Instant::now(),
                 clock,
+                pending_background_hide: start_background,
+                root_frames: 0,
             };
             app.maybe_auto_pull();
             Ok(Box::new(app))

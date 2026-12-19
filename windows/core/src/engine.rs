@@ -1147,7 +1147,10 @@ impl AppEngine {
         }
         match self.last_auto_pull_attempt {
             None => true,
-            Some(last) => crate::time::secs_between(last, now) >= 300.0,
+            Some(last) => {
+                let dt = crate::time::secs_between(last, now);
+                !(0.0..300.0).contains(&dt)
+            }
         }
     }
 

@@ -208,7 +208,7 @@ impl TimerViewState {
                                     .strong()
                                     .color(palette.primary),
                             );
-                            if stub_mode {
+                            if stub_mode && std::env::var_os("MEANTIME_PREVIEW").is_none() {
                                 Frame::new()
                                     .fill(palette.warning_bg)
                                     .corner_radius(CornerRadius::same(4))
