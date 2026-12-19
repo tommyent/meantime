@@ -4,7 +4,7 @@ The Windows version of [Meantime](../README.md): a lightweight notification-area
 
 <p align="center"><img src="../docs/images/windows-panel-light.png" width="380" alt="Meantime's timer panel on Windows 11 in Light mode"> <img src="../docs/images/windows-window-dark.png" width="380" alt="The full Meantime window on Windows 11 in Dark mode"></p>
 
-Meantime for Windows is an unsigned alpha and does not check for updates yet.
+Meantime for Windows is an unsigned beta and does not check for updates yet.
 
 Windows 10 or later. x64 or ARM64.
 

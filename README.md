@@ -9,7 +9,7 @@ A menu bar and notification-area timer for macOS and Windows that logs billable 
 Download Meantime from [Releases](https://github.com/tommyent/meantime/releases).
 
 - **macOS (beta):** macOS 26 or later, Apple silicon.
-- **Windows (unsigned alpha):** Windows 10 or later, x64 or ARM64 — see [windows/README.md](windows/README.md) for Windows setup and details.
+- **Windows (unsigned beta):** Windows 10 or later, x64 or ARM64 — see [windows/README.md](windows/README.md) for Windows setup and details.
 
 ## What it does
 
@@ -25,7 +25,7 @@ Download Meantime from [Releases](https://github.com/tommyent/meantime/releases)
 
 ## Windows
 
-Meantime for Windows is an unsigned alpha (no automatic updates yet) with the same timers, Freshbos push and rounding, idle warning, global shortcuts, Light/Dark/System mode, and Launch at login, living in the Windows notification area.
+Meantime for Windows is an unsigned beta (no automatic updates yet) with the same timers, Freshbos push and rounding, idle warning, global shortcuts, Light/Dark/System mode, and Launch at login, living in the Windows notification area.
 
 <p align="center"><img src="docs/images/windows-panel-light.png" width="380" alt="Meantime's timer panel on Windows 11 in Light mode"> <img src="docs/images/windows-window-dark.png" width="380" alt="The full Meantime window on Windows 11 in Dark mode"></p>
 
