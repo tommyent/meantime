@@ -1228,25 +1228,10 @@ impl TimerViewState {
         dialog: ConfirmDialog,
         actions: &mut Vec<ViewAction>,
     ) {
-        let screen = ui.ctx().content_rect();
-        egui::Area::new(ui.make_persistent_id("modal_backdrop"))
-            .order(egui::Order::Foreground)
-            .fixed_pos(screen.min)
-            .show(ui.ctx(), |ui| {
-                let (_, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
-                ui.painter()
-                    .rect_filled(screen, 0.0, Color32::from_black_alpha(120));
-                if resp.clicked() {
-                    self.dialog = None;
-                }
-            });
-
-        egui::Window::new("confirm_modal")
-            .title_bar(false)
-            .resizable(false)
-            .collapsible(false)
-            .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
-            .fixed_size(vec2(360.0, 10.0))
+        // egui's Modal keeps the backdrop and the dialog in one layer, so the backdrop can never
+        // rise above the dialog and take its clicks.
+        let modal = egui::Modal::new(ui.make_persistent_id("confirm_modal"))
+            .backdrop_color(Color32::from_black_alpha(120))
             .frame(
                 Frame::new()
                     .fill(palette.card)
@@ -1255,6 +1240,7 @@ impl TimerViewState {
                     .inner_margin(Margin::same(16)),
             )
             .show(ui.ctx(), |ui| {
+                ui.set_width(360.0);
                 match dialog {
                     ConfirmDialog::Delete(draft) => {
                         let name = engine.label_for(&draft);
@@ -1346,6 +1332,9 @@ impl TimerViewState {
                     }
                 }
             });
+        if modal.backdrop_response.clicked() {
+            self.dialog = None;
+        }
     }
 }
 
@@ -1432,4 +1421,183 @@ fn draw_notice(ui: &mut Ui, _palette: Palette, text: &str, fg: Color32, bg: Colo
             ui.set_width(ui.available_width());
             ui.label(RichText::new(text).size(12.5).color(fg));
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{Context, Event, PointerButton, Pos2, RawInput, Rect, accesskit};
+    use meantime_core::{FixedClock, StubScenario};
+    use std::time::Duration;
+
+    const CLOCK: FixedClock = FixedClock { offset_secs: 0 };
+
+    /// One headless frame; returns the AccessKit nodes so tests find widgets by their text.
+    fn run_frame(
+        ctx: &Context,
+        events: Vec<Event>,
+        draw: impl FnMut(&mut Ui),
+    ) -> Vec<accesskit::Node> {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(460.0, 560.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, draw);
+        out.textures_delta.clear();
+        out.platform_output
+            .accesskit_update
+            .map(|u| u.nodes.into_iter().map(|(_, n)| n).collect())
+            .unwrap_or_default()
+    }
+
+    fn center_of(nodes: &[accesskit::Node], text: &str) -> Pos2 {
+        let node = nodes
+            .iter()
+            .find(|n| n.label() == Some(text) || n.value() == Some(text))
+            .unwrap_or_else(|| panic!("no widget reads {text:?}"));
+        let b = node.bounds().expect("widget has bounds");
+        Pos2::new(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32)
+    }
+
+    /// Move, press, release, then one quiet frame.
+    fn click_events(pos: Pos2) -> [Vec<Event>; 4] {
+        let button = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        [
+            vec![Event::PointerMoved(pos)],
+            vec![button(true)],
+            vec![button(false)],
+            vec![],
+        ]
+    }
+
+    fn new_ctx() -> Context {
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        ctx
+    }
+
+    struct Harness {
+        ctx: Context,
+        state: TimerViewState,
+        engine: AppEngine,
+        now: SystemTime,
+        actions: Vec<ViewAction>,
+        nodes: Vec<accesskit::Node>,
+    }
+
+    impl Harness {
+        fn new() -> Self {
+            let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+            let mut h = Self {
+                ctx: new_ctx(),
+                state: TimerViewState::default(),
+                engine: StubScenario::Empty.build_engine(now, &CLOCK),
+                now,
+                actions: Vec::new(),
+                nodes: Vec::new(),
+            };
+            h.frames(2);
+            h
+        }
+
+        fn frame(&mut self, events: Vec<Event>) {
+            self.nodes = run_frame(&self.ctx, events, |ui| {
+                let acts = self.state.draw(
+                    ui,
+                    &mut self.engine,
+                    Presentation::Window,
+                    Palette::of(false),
+                    &CLOCK,
+                    self.now,
+                    false,
+                );
+                self.actions.extend(acts);
+            });
+        }
+
+        fn frames(&mut self, n: usize) {
+            for _ in 0..n {
+                self.frame(vec![]);
+            }
+        }
+
+        fn click(&mut self, pos: Pos2) {
+            for events in click_events(pos) {
+                self.frame(events);
+            }
+        }
+
+        fn open(&mut self, dialog: ConfirmDialog) {
+            self.state.dialog = Some(dialog);
+            self.frames(3);
+        }
+
+        fn pushes(&self) -> usize {
+            self.actions
+                .iter()
+                .filter(|a| matches!(a, ViewAction::Push { .. }))
+                .count()
+        }
+    }
+
+    #[test]
+    fn confirm_dialog_buttons_get_clicks_after_a_backdrop_dismissal() {
+        let mut h = Harness::new();
+        h.open(ConfirmDialog::TinyPush);
+        h.click(center_of(&h.nodes, "Push short timer?"));
+        assert!(
+            h.state.dialog.is_some(),
+            "a click on the dialog's text keeps it open"
+        );
+
+        h.click(Pos2::new(8.0, 8.0));
+        assert!(h.state.dialog.is_none(), "a click outside dismisses");
+        assert_eq!(h.pushes(), 0);
+
+        // A backdrop click once moved the backdrop above the dialog for every later dialog.
+        h.open(ConfirmDialog::TinyPush);
+        let push = format!("Push {}", format_hm(h.engine.rounded_elapsed()));
+        h.click(center_of(&h.nodes, &push));
+        assert_eq!(
+            h.pushes(),
+            1,
+            "the dialog's Push button, not the backdrop, got the click"
+        );
+        assert!(h.state.dialog.is_none());
+    }
+
+    #[test]
+    fn pasting_too_many_digits_clamps_and_rewrites_the_clock_field() {
+        let ctx = new_ctx();
+        let font = egui::FontId::proportional(30.0);
+        let (mut draft, mut value) = ("05".to_owned(), 5);
+        let mut frame = |events: Vec<Event>| {
+            run_frame(&ctx, events, |ui| {
+                clock_unit_input(
+                    ui,
+                    Palette::of(false),
+                    &font,
+                    "m",
+                    &mut draft,
+                    &mut value,
+                    59,
+                    true,
+                    "Minutes",
+                );
+            })
+        };
+        let nodes = frame(vec![]);
+        for events in click_events(center_of(&nodes, "05")) {
+            frame(events);
+        }
+        frame(vec![Event::Paste("9999999999999".into())]);
+        drop(frame);
+        assert_eq!((draft.as_str(), value), ("59", 59));
+    }
 }
