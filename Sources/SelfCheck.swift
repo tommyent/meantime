@@ -39,6 +39,8 @@ func runSelfCheck() {
     precondition(timeUnitValue("1000", current: 0, upperBound: 999) == 999,
                  "Typing still respects the existing limit")
     precondition(timeUnitValue("", current: 59, upperBound: 59) == 0)
+    precondition(timeUnitValue("99999999999999999999", current: 5, upperBound: 59) == 59,
+                 "a paste too long for Int clamps to the limit, never to zero")
 
     // Rounding — nearest
     precondition(roundForPush(0, incrementMinutes: 15, direction: .nearest) == 0)
@@ -55,6 +57,12 @@ func runSelfCheck() {
     precondition(roundForPush(14 * 60, incrementMinutes: 15, direction: .down) == 0, "under one increment floors to zero")
     precondition(roundForPush(16 * 60, incrementMinutes: 15, direction: .down) == 900)
     precondition(roundForPush(44 * 60, incrementMinutes: 30, direction: .down) == 1800)
+    // Rounding works on the whole seconds the clock shows: 0:15:00 with up to 15 pushes 0:15.
+    precondition(roundForPush(900.12, incrementMinutes: 15, direction: .up) == 900, "sub-seconds never add an increment")
+    precondition(roundForPush(1800.5, incrementMinutes: 30, direction: .up) == 1800)
+    precondition(roundForPush(900.9, incrementMinutes: 15, direction: .nearest) == 900)
+    precondition(roundForPush(960.4, incrementMinutes: 15, direction: .down) == 900)
+    precondition(roundForPush(0.5, incrementMinutes: 15, direction: .nearest) == 0, "a clock at 0:00:00 pushes nothing")
     // Whole-minute normalization, including the zero-result boundary.
     for (input, saved) in [(0, 0), (1, 0), (29, 0), (30, 60), (59, 60), (60, 60), (61, 60), (89, 60), (90, 120)] {
         precondition(roundForPush(Double(input), incrementMinutes: 0, direction: .nearest) == Double(saved))
@@ -79,18 +87,19 @@ func runSelfCheck() {
     precondition(cal.component(.hour, from: clipped) == 9, "would spill yesterday → 09:00")
 
     // Today totals
+    let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: now)! // an hour earlier is the same local day in every zone
     let log = [
-        PushRecord(at: now, seconds: 900, clientId: 1, projectId: 10),
-        PushRecord(at: now.addingTimeInterval(-3600), seconds: 1800, clientId: 1, projectId: 10),
-        PushRecord(at: now.addingTimeInterval(-90_000), seconds: 3600, clientId: 1, projectId: 10),
-        PushRecord(at: now, seconds: 600, clientId: 2, projectId: 20),
-        PushRecord(at: now, seconds: 0, clientId: 1, projectId: 10, requested: 900, error: "network"), // failed: excluded
+        PushRecord(at: noon, seconds: 900, clientId: 1, projectId: 10),
+        PushRecord(at: noon.addingTimeInterval(-3600), seconds: 1800, clientId: 1, projectId: 10),
+        PushRecord(at: noon.addingTimeInterval(-90_000), seconds: 3600, clientId: 1, projectId: 10),
+        PushRecord(at: noon, seconds: 600, clientId: 2, projectId: 20),
+        PushRecord(at: noon, seconds: 0, clientId: 1, projectId: 10, requested: 900, error: "network"), // failed: excluded
     ]
-    let total = todayTotal(log, on: now)
+    let total = todayTotal(log, on: noon)
     precondition(total.seconds == 3300 && total.entries == 3, "today total skips other days")
-    precondition(todayTotal(log, on: now, clientId: 1, projectId: 10) == 2700, "per-project today total")
-    precondition(todayTotal(log, on: now, clientId: 3, projectId: 30) == 0)
-    precondition(todayTotal([PushRecord(at: now, seconds: 600)], on: now, clientId: nil, projectId: nil) == 0,
+    precondition(todayTotal(log, on: noon, clientId: 1, projectId: 10) == 2700, "per-project today total")
+    precondition(todayTotal(log, on: noon, clientId: 3, projectId: 30) == 0)
+    precondition(todayTotal([PushRecord(at: noon, seconds: 600)], on: noon, clientId: nil, projectId: nil) == 0,
                  "an unassigned timer shows nothing pushed, even beside records with no project")
 
     // Error tidying

@@ -573,7 +573,7 @@ struct TimeUnitField: View {
             .frame(width: clockDigitWidth * CGFloat(max(unit == "h" ? 1 : 2, draft.count)) + 2)
             .help("Click to edit \(name.lowercased())")
             .onChange(of: draft) { _, new in
-                let cleaned = new.filter(\.isNumber)
+                let cleaned = new.filter { $0.isASCII && $0.isNumber }
                 let n = timeUnitValue(cleaned, current: value, upperBound: upperBound)
                 value = n
                 // Keep the visible text in range too, not just the stored value.
@@ -587,7 +587,7 @@ struct TimeUnitField: View {
             .onExitCommand { focused = false }
             .onAppear { draft = padded }
             .onChange(of: value) { _, newVal in
-                let parsed = timeUnitValue(draft.filter(\.isNumber), current: newVal, upperBound: upperBound)
+                let parsed = timeUnitValue(draft.filter { $0.isASCII && $0.isNumber }, current: newVal, upperBound: upperBound)
                 if parsed != newVal {
                     // External change (timer switch, +, push, idle) — refresh even while
                     // focused, or the old timer's digits linger and can be committed

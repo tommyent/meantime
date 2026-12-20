@@ -144,7 +144,8 @@ func durationFromParts(hours: Int, minutes: Int, seconds: Int) -> TimeInterval? 
 
 /// A running clock can exceed the typing limit; displaying its value must preserve it.
 func timeUnitValue(_ digits: String, current: Int, upperBound: Int) -> Int {
-    let parsed = Int(digits) ?? 0
+    // Digits too long for Int are still a number past the limit.
+    let parsed = digits.isEmpty ? 0 : Int(digits) ?? upperBound
     return parsed == current ? current : min(parsed, upperBound)
 }
 
@@ -152,7 +153,8 @@ func timeUnitValue(_ digits: String, current: Int, upperBound: Int) -> Int {
 /// nearest: any time under half an increment still bills one, so a real stint never pushes zero.
 /// up: always the next increment. down: floor — under one increment becomes 0 (refused at push).
 func roundForPush(_ t: TimeInterval, incrementMinutes: Int, direction: RoundDirection) -> TimeInterval {
-    guard incrementMinutes > 0 else { return (max(0, t).rounded(.towardZero) / 60).rounded() * 60 }
+    let t = max(0, t).rounded(.towardZero) // the whole seconds the clock shows
+    guard incrementMinutes > 0 else { return (t / 60).rounded() * 60 }
     guard t > 0 else { return 0 }
     let inc = TimeInterval(incrementMinutes * 60)
     switch direction {

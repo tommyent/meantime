@@ -31,7 +31,7 @@ enum FBError: LocalizedError {
 }
 
 /// A Freshbos install, reached with a personal access token (`fbos_…`) made under
-/// Settings → API & MCP Server. Freshbos keeps FreshBooks' field names for time entries.
+/// Settings → AI Assistants & MCP → Personal Access Tokens. Freshbos keeps FreshBooks' field names for time entries.
 actor Freshbos {
     static let shared = Freshbos()
 
@@ -68,7 +68,7 @@ actor Freshbos {
         }
         let session = try await getJSON("/api/auth/session", base: base, token: token)
         guard session["authenticated"] as? Bool == true else {
-            throw FBError.message("Freshbos didn't accept that token. Create a new one under Settings → API & MCP Server.")
+            throw FBError.message("Freshbos didn't accept that token. Create a new one under Settings → AI Assistants & MCP → Personal Access Tokens.")
         }
         let name = (session["business"] as? [String: Any])?["name"] as? String ?? ""
         try Secrets.update(["server": base.absoluteString, "token": token, "businessName": name, "catalogReady": nil])

@@ -204,7 +204,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var signInBlock: some View {
-        Text("In Freshbos, open Settings → API & MCP Server and create a token for Meantime. Paste it here with your Freshbos address.")
+        Text("In Freshbos, open Settings → AI Assistants & MCP → Personal Access Tokens and create a token for Meantime. Paste it here with your Freshbos address.")
             .font(.callout)
             .foregroundStyle(.secondary)
         TextField("Freshbos address, like https://books.example.com", text: $server)
