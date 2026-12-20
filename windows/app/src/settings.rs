@@ -55,6 +55,13 @@ impl SettingsState {
         self.banner = Some((text, is_error));
     }
 
+    /// Settings closed, by Done, Esc or the title bar's close button. Each showing starts without the
+    /// last one's note, as on the Mac.
+    pub fn closed(&mut self) {
+        self.recording = None;
+        self.banner = None;
+    }
+
     pub fn draw(
         &mut self,
         ui: &mut Ui,
@@ -283,6 +290,7 @@ impl SettingsState {
                     && !self.busy;
                 let enter_submit =
                     token_resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                let (label, fill) = connect_colors(palette, can_connect);
                 let btn = ui.add_enabled(
                     can_connect,
                     egui::Button::new(
@@ -291,13 +299,9 @@ impl SettingsState {
                         } else {
                             "Connect"
                         })
-                        .color(palette.accent_text),
+                        .color(label),
                     )
-                    .fill(if can_connect {
-                        palette.accent
-                    } else {
-                        palette.control
-                    })
+                    .fill(fill)
                     .min_size(vec2(96.0, 28.0)),
                 );
                 if (btn.clicked() || (enter_submit && can_connect)) && !self.busy {
@@ -551,4 +555,68 @@ fn section_card(ui: &mut Ui, palette: Palette, title: &str, body: impl FnOnce(&m
                 body(ui);
             });
     });
+}
+
+/// Connect's label and fill colors. Disabled uses the primary text color, as other disabled
+/// buttons do: Light's control fill is white, like `accent_text`.
+fn connect_colors(palette: Palette, enabled: bool) -> (Color32, Color32) {
+    if enabled {
+        (palette.accent_text, palette.accent)
+    } else {
+        (palette.primary, palette.control)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// WCAG contrast ratio of two opaque colors.
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let lum = |c: Color32| {
+            let lin = |v: u8| {
+                let v = f32::from(v) / 255.0;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+        };
+        let (hi, lo) = (lum(a).max(lum(b)), lum(a).min(lum(b)));
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    #[test]
+    fn disabled_connect_label_is_readable_in_both_modes() {
+        for dark in [false, true] {
+            let (label, fill) = connect_colors(Palette::of(dark), false);
+            let ratio = contrast(label, fill);
+            // Before egui's disabled fade, so the faded label still reads.
+            assert!(
+                ratio >= 4.5,
+                "dark={dark}: disabled Connect label {ratio:.2}:1"
+            );
+        }
+    }
+
+    #[test]
+    fn closing_settings_drops_its_note() {
+        let mut s = SettingsState {
+            server_input: "https://books.example.com".into(),
+            token_input: String::new(),
+            busy: false,
+            banner: None,
+            confirm_disconnect: false,
+            recording: Some(ShortcutAction::Panel),
+            launch_at_login: false,
+            login_item_error: None,
+        };
+        s.set_banner("Connected to Northwind Studio.".into(), false);
+        s.closed();
+        // The note sits in the footer, so a kept one hid Appearance on every later open at 640.
+        assert_eq!(s.banner, None, "the next open starts without the last note");
+        assert_eq!(s.recording, None);
+    }
 }

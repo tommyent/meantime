@@ -38,7 +38,12 @@ pub fn duration_from_parts(hours: u32, minutes: u32, seconds: u32) -> Option<f64
 
 /// A running clock can exceed the typing limit; displaying its value must preserve it.
 pub fn time_unit_value(digits: &str, current: u32, upper_bound: u32) -> u32 {
-    let parsed = digits.parse::<u32>().unwrap_or(0);
+    let parsed = match digits.parse::<u32>() {
+        Ok(n) => n,
+        // Too many digits is over any limit, not zero.
+        Err(e) if *e.kind() == std::num::IntErrorKind::PosOverflow => u32::MAX,
+        Err(_) => 0,
+    };
     if parsed == current {
         current
     } else {
@@ -52,8 +57,10 @@ pub fn time_unit_value(digits: &str, current: u32, upper_bound: u32) -> u32 {
 /// - `Up`: always the next increment.
 /// - `Down`: floor — under one increment becomes 0 (refused at push).
 pub fn round_for_push(t: f64, increment_minutes: u32, direction: RoundDirection) -> f64 {
+    // Whole seconds first, as the clock shows them: 0:15:00.12 must not bill as 0:30.
+    let t = t.max(0.0).trunc();
     if increment_minutes == 0 {
-        return (t.max(0.0).trunc() / 60.0).round() * 60.0;
+        return (t / 60.0).round() * 60.0;
     }
     if t <= 0.0 {
         return 0.0;
@@ -276,6 +283,9 @@ mod tests {
         assert_eq!(time_unit_value("1000", 1000, 999), 1000);
         assert_eq!(time_unit_value("1000", 0, 999), 999);
         assert_eq!(time_unit_value("", 59, 59), 0);
+        // Digits too long for u32 are still "more than the limit", not 0.
+        assert_eq!(time_unit_value("9999999999999", 5, 59), 59);
+        assert_eq!(time_unit_value("99999999999999999999", 0, 999), 999);
     }
 
     #[test]
@@ -323,6 +333,13 @@ mod tests {
                 f64::from(expected)
             );
         }
+
+        // Sub-seconds never cross an increment: the clock shows whole seconds.
+        assert_eq!(round_for_push(900.12, 15, RoundDirection::Up), 900.0);
+        assert_eq!(round_for_push(1800.5, 30, RoundDirection::Up), 1800.0);
+        assert_eq!(round_for_push(900.9, 15, RoundDirection::Nearest), 900.0);
+        assert_eq!(round_for_push(960.4, 15, RoundDirection::Down), 900.0);
+        assert_eq!(round_for_push(0.5, 15, RoundDirection::Nearest), 0.0);
 
         for increment in [15, 30] {
             let secs = f64::from(increment * 60);
