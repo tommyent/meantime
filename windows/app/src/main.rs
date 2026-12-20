@@ -495,7 +495,7 @@ impl MeantimeApp {
                     SettingsAction::Close => {
                         let mut st = self.shared.lock().unwrap();
                         st.settings_open = false;
-                        st.settings_view.recording = None;
+                        st.settings_view.closed();
                     }
                 },
             }
@@ -940,7 +940,7 @@ impl eframe::App for MeantimeApp {
                 if ui.input(|i| i.viewport().close_requested()) {
                     let mut st = shared.lock().unwrap();
                     st.settings_open = false;
-                    st.settings_view.recording = None;
+                    st.settings_view.closed();
                     wake_root(ui.ctx());
                     return;
                 }

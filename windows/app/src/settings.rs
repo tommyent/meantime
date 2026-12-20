@@ -55,6 +55,13 @@ impl SettingsState {
         self.banner = Some((text, is_error));
     }
 
+    /// Settings closed, by Done, Esc or the title bar's close button. Each showing starts without the
+    /// last one's note, as on the Mac.
+    pub fn closed(&mut self) {
+        self.recording = None;
+        self.banner = None;
+    }
+
     pub fn draw(
         &mut self,
         ui: &mut Ui,
@@ -592,5 +599,24 @@ mod tests {
                 "dark={dark}: disabled Connect label {ratio:.2}:1"
             );
         }
+    }
+
+    #[test]
+    fn closing_settings_drops_its_note() {
+        let mut s = SettingsState {
+            server_input: "https://books.example.com".into(),
+            token_input: String::new(),
+            busy: false,
+            banner: None,
+            confirm_disconnect: false,
+            recording: Some(ShortcutAction::Panel),
+            launch_at_login: false,
+            login_item_error: None,
+        };
+        s.set_banner("Connected to Northwind Studio.".into(), false);
+        s.closed();
+        // The note sits in the footer, so a kept one hid Appearance on every later open at 640.
+        assert_eq!(s.banner, None, "the next open starts without the last note");
+        assert_eq!(s.recording, None);
     }
 }
