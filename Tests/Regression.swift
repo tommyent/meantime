@@ -93,6 +93,7 @@ final class RegressionProtocol: URLProtocol {
 }
 
 runSelfCheck()
+checkSharedCases()
 let authURL = AppSupport.dir.appendingPathComponent("auth.json")
 let auth = ["server": "https://books.example.com", "token": "fbos_check", "businessName": "Test business",
             "catalogReady": "true"]

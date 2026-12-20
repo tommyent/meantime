@@ -22,6 +22,7 @@ assert sum('Sparkle"' in line for line in package) == 2, "Isolation hook changed
 (work / "Package.swift").write_text("".join(line for line in package if 'Sparkle"' not in line))
 shutil.copy2(repo / "Tests/Regression.swift", work / "Sources/main.swift")
 shutil.copy2(repo / "Tests/AuditRegression.swift", work / "Sources/AuditRegression.swift")
+shutil.copy2(repo / "Tests/SharedCases.swift", work / "Sources/SharedCases.swift")
 
 def replace(file, old, new):
     path = work / "Sources" / file
@@ -40,7 +41,8 @@ replace("AppModel.swift", "SMAppService.mainApp", "RegressionLoginService.shared
 replace("HotKey.swift", "RegisterEventHotKey(", "RegressionHotKey.register(")
 replace("HotKey.swift", "UnregisterEventHotKey(", "RegressionHotKey.unregister(")
 env = dict(os.environ, CLANG_MODULE_CACHE_PATH=str(work / "clang-cache"),
-           SWIFTPM_MODULECACHE_OVERRIDE=str(work / "swift-cache"), MEANTIME_REGRESSION="1", NSUnbufferedIO="YES")
+           SWIFTPM_MODULECACHE_OVERRIDE=str(work / "swift-cache"), MEANTIME_REGRESSION="1", NSUnbufferedIO="YES",
+           MEANTIME_SHARED_CASES=str(repo / "Tests/shared-cases.json"))
 subprocess.run(["swift", "build", "--package-path", str(work), "--disable-sandbox",
                 "--cache-path", str(work / "cache"), "--config-path", str(work / "config"),
                 "--security-path", str(work / "security"), "--manifest-cache", "local",
