@@ -32,8 +32,9 @@ pub enum ViewAction {
 #[derive(Clone, Debug)]
 enum ConfirmDialog {
     Delete(TimerDraft),
-    TinyPush,
-    UncertainPush,
+    /// The push confirmations hold the id of the timer they were opened for.
+    TinyPush(String),
+    UncertainPush(String),
 }
 
 #[derive(Default)]
@@ -96,6 +97,13 @@ impl TimerViewState {
         let mut actions = Vec::new();
         self.sync_query_from_engine(engine);
         self.sync_clock_drafts(engine, false);
+        // The window and the tray panel share the engine: if the other one switched timers, a push
+        // confirmation left open here would push the wrong timer, so it closes.
+        if let Some(ConfirmDialog::TinyPush(id) | ConfirmDialog::UncertainPush(id)) = &self.dialog
+            && *id != engine.current_id
+        {
+            self.dialog = None;
+        }
 
         // Keyboard shortcuts inside window/panel.
         let cmd_enter = ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
@@ -1205,11 +1213,11 @@ impl TimerViewState {
             return;
         }
         if engine.live().push_uncertain == Some(true) {
-            self.dialog = Some(ConfirmDialog::UncertainPush);
+            self.dialog = Some(ConfirmDialog::UncertainPush(engine.current_id.clone()));
             return;
         }
         if engine.elapsed() < 60.0 {
-            self.dialog = Some(ConfirmDialog::TinyPush);
+            self.dialog = Some(ConfirmDialog::TinyPush(engine.current_id.clone()));
             return;
         }
         actions.push(ViewAction::Push {
@@ -1271,7 +1279,7 @@ impl TimerViewState {
                             }
                         });
                     }
-                    ConfirmDialog::TinyPush => {
+                    ConfirmDialog::TinyPush(_) => {
                         let rounded = format_hm(engine.rounded_elapsed());
                         ui.label(RichText::new("Push short timer?").size(15.0).strong());
                         ui.add_space(6.0);
@@ -1300,7 +1308,7 @@ impl TimerViewState {
                             }
                         });
                     }
-                    ConfirmDialog::UncertainPush => {
+                    ConfirmDialog::UncertainPush(_) => {
                         let rounded = format_hm(engine.rounded_elapsed());
                         ui.label(RichText::new("Push again?").size(15.0).strong());
                         ui.add_space(6.0);
@@ -1549,7 +1557,7 @@ mod tests {
     #[test]
     fn confirm_dialog_buttons_get_clicks_after_a_backdrop_dismissal() {
         let mut h = Harness::new();
-        h.open(ConfirmDialog::TinyPush);
+        h.open(ConfirmDialog::TinyPush(h.engine.current_id.clone()));
         h.click(center_of(&h.nodes, "Push short timer?"));
         assert!(
             h.state.dialog.is_some(),
@@ -1561,7 +1569,7 @@ mod tests {
         assert_eq!(h.pushes(), 0);
 
         // A backdrop click once moved the backdrop above the dialog for every later dialog.
-        h.open(ConfirmDialog::TinyPush);
+        h.open(ConfirmDialog::TinyPush(h.engine.current_id.clone()));
         let push = format!("Push {}", format_hm(h.engine.rounded_elapsed()));
         h.click(center_of(&h.nodes, &push));
         assert_eq!(
@@ -1570,6 +1578,25 @@ mod tests {
             "the dialog's Push button, not the backdrop, got the click"
         );
         assert!(h.state.dialog.is_none());
+    }
+
+    #[test]
+    fn a_push_confirmation_left_open_never_pushes_another_timer() {
+        let mut h = Harness::new();
+        h.open(ConfirmDialog::TinyPush(h.engine.current_id.clone()));
+        let push = format!("Push {}", format_hm(h.engine.rounded_elapsed()));
+        let at = center_of(&h.nodes, &push);
+
+        // The tray panel shares the engine: its Ctrl+N (or picking a recent) switches timers.
+        h.engine.new_timer(h.now, &CLOCK);
+        h.frames(2);
+        h.click(at);
+        assert_eq!(
+            h.pushes(),
+            0,
+            "a Push confirmed for one timer must not push the timer another view switched to"
+        );
+        assert!(h.state.dialog.is_none(), "the stale confirmation closes");
     }
 
     #[test]
