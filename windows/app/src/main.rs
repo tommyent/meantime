@@ -38,7 +38,7 @@ const SETTINGS_TITLE: &str = "Meantime Settings";
 const WINDOW_SIZE: egui::Vec2 = vec2(480.0, 580.0);
 const WINDOW_MIN: egui::Vec2 = vec2(440.0, 500.0);
 const PANEL_SIZE: egui::Vec2 = vec2(460.0, 560.0);
-const SETTINGS_SIZE: egui::Vec2 = vec2(500.0, 580.0);
+const SETTINGS_SIZE: egui::Vec2 = vec2(500.0, 640.0);
 const SETTINGS_MIN: egui::Vec2 = vec2(420.0, 420.0);
 
 fn panel_id() -> Id {
