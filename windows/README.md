@@ -65,7 +65,7 @@ Open Settings with the gear icon in the panel or the window.
 - **Timer:** idle warning minutes (0 turns it off), global shortcuts for opening the panel and starting or pausing the timer, and **Launch at login**.
 - **Appearance:** Mode (**System**, **Light**, or **Dark**).
 
-<p align="center"><img src="../docs/images/windows-settings-light.png" width="420" alt="Meantime Settings in the Windows app preview in Light mode"></p>
+<p align="center"><img src="../docs/images/windows-settings-light.png" width="420" alt="Meantime Settings on Windows 11 in Light mode"></p>
 
 ## Connect Freshbos
 
