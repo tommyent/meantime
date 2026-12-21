@@ -1,6 +1,6 @@
 A beta update of Meantime, a menu bar timer that logs billable time to [Freshbos](https://github.com/wesbos/freshbos).
 
-**Rounding to 15 or 30 minutes moves to Freshbos.** Meantime now logs time to the nearest whole minute and leaves billing increments to Freshbos, so there is one place to set them. If you used **Round on push**, Meantime ignores that setting from 0.5.2 on. To keep billing in increments, turn it on in Freshbos: **Settings → Time Tracking → Time Rounding**. Freshbos rounds each billable entry up when it is invoiced and keeps the logged time as it is.
+**Rounding to 15 or 30 minutes moves to Freshbos.** Meantime now logs time to the nearest whole minute and ignores the old **Round on push** setting. To bill in increments, open **Settings → Time Tracking → Time Rounding** in Freshbos and choose an increment under **Round billable time**. Freshbos rounds each uninvoiced billable entry up when it calculates hourly charges, including time entered outside Meantime. The logged time stays the same.
 
 - The line under the clock shows the time Meantime will send. Timers under 30 seconds are too short to push.
 - A push confirmation stays with its timer. If you switch timers, or push from the panel while a confirmation is open in the window, the confirmation closes, so it can't push another timer or the same time twice.
