@@ -487,12 +487,13 @@ func checkPushShortcut() async throws {
     delegate.showPanel()
     precondition(!full.presented, "a window without a sheet must allow the panel")
     full.testSheet = NSWindow()
-    full.testVisible = false
-    delegate.showPanel()
-    precondition(!full.presented, "a hidden window must allow the panel")
-    full.testVisible = true
-    delegate.showPanel()
-    print("\(full.presented ? "PASS" : "FAIL"): opening the panel with a sheet in the visible window presents that window")
+    for visible in [true, false] {
+        full.presented = false
+        full.testVisible = visible
+        delegate.showPanel()
+        print("\(full.presented ? "PASS" : "FAIL"): opening the panel with a sheet in the \(visible ? "visible" : "minimized or hidden") window presents that window")
+        precondition(full.presented, "a window with a sheet must be presented instead of the panel")
+    }
 
     RegressionNetwork.configure()
     for uncertain in [false, true] {
@@ -512,7 +513,6 @@ func checkPushShortcut() async throws {
         print("\(dismissed ? "PASS" : "FAIL"): switching timers dismisses the \(uncertain ? "uncertain" : "short") push confirmation without submitting")
         precondition(dismissed)
     }
-    precondition(full.presented, "a visible window with a sheet must be presented instead of the panel")
     panelWindow.contentView = nil
     panelWindow.close()
 }

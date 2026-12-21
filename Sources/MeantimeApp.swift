@@ -217,8 +217,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     func showPanel() {
-        // A push from the panel could leave the window asking to bill the same time again.
-        if window?.isVisible == true, window?.attachedSheet != nil { return presentWindow() }
+        // A push from the panel could leave the window asking to bill the same time again, also while it is
+        // minimized or hidden.
+        if window?.attachedSheet != nil { return presentWindow() }
         guard let button = statusItem?.button, button.window != nil else { return }
         let panelView = MainView(
             presentation: .panel(
