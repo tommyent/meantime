@@ -6,10 +6,12 @@ A menu bar and notification-area timer for macOS and Windows that logs billable 
 
 <p align="center"><img src="docs/images/panel-glass-light.jpg" width="460" alt="Meantime's timer panel under the macOS menu bar clock, with a running timer for Northwind Studio and two paused timers"></p>
 
-Download Meantime from Releases: [macOS](https://github.com/tommyent/meantime/releases/latest) or [Windows](https://github.com/tommyent/meantime/releases/tag/windows-v0.1.1).<!-- Update the Windows tag with the next Windows release. -->
+Download Meantime from Releases: [macOS](https://github.com/tommyent/meantime/releases/latest) or [Windows](https://github.com/tommyent/meantime/releases/tag/windows-v0.1.2).<!-- Update the Windows tag with the next Windows release. -->
 
 - **macOS (beta):** macOS 26 or later, Apple silicon.
 - **Windows (unsigned beta):** Windows 10 or later, x64 or ARM64 — see [windows/README.md](windows/README.md) for Windows setup and details.
+
+**Upgrading from an earlier beta?** Meantime now logs time to the nearest minute and ignores old rounding settings. In Freshbos, open **Settings → Time Tracking → Time Rounding** and choose an interval under **Round billable time**. This applies to uninvoiced billable time, including entries made outside Meantime. For example, a 16-minute entry on an hourly project stays at 16 minutes in the log and bills as 30 with a 15-minute interval.
 
 ## What it does
 
@@ -29,7 +31,7 @@ Meantime for Windows is an unsigned beta (no automatic updates yet) with the sam
 
 <p align="center"><img src="docs/images/windows-panel-light.png" width="380" alt="Meantime's timer panel on Windows 11 in Light mode"> <img src="docs/images/windows-window-dark.png" width="380" alt="The full Meantime window on Windows 11 in Dark mode"></p>
 
-1. Download the per-user Setup file (`Meantime-Windows-…-Setup.exe`, one installer for x64 and ARM64) or a zip from [Releases](https://github.com/tommyent/meantime/releases/tag/windows-v0.1.1).<!-- Update this tag with the next Windows release. -->
+1. Download the per-user Setup file (`Meantime-Windows-…-Setup.exe`, one installer for x64 and ARM64) or a zip from [Releases](https://github.com/tommyent/meantime/releases/tag/windows-v0.1.2).<!-- Update this tag with the next Windows release. -->
 2. Run Setup and open Meantime from the Start menu. Closing the window keeps Meantime running in the notification area.
 
 See [windows/README.md](windows/README.md) for SmartScreen guidance, Windows shortcuts, data layout, and building from source.
@@ -44,13 +46,14 @@ Meantime lives in the menu bar as a clock. It has no Dock icon until you open it
 
 Meantime offers to check for updates by itself. To check now, choose **Check for Updates…** from the clock's right-click menu or the Meantime menu.
 
-## Use it
+## Use it on macOS
 
-- **Click the clock** for the timer panel. **Right-click** (or Control-click) it for a menu with Start or Pause, Open Meantime, Check for Updates… and Quit.
+- **Click the clock** for the timer panel. If the window has a confirmation or Settings open, Meantime brings that window forward. **Right-click** (or Control-click) it for a menu with Start or Pause, Open Meantime, Check for Updates… and Quit.
 - **Open the full window** with the window button at the top of the panel.
 - **Set the time by hand:** pause the timer, then click the hours, minutes or seconds and type.
 - **Start a new timer** with ⌘N, or the + next to Timers. It pauses the current one and keeps it in the list.
 - **Push** with the Push button or ⌘↩. The line under the clock shows the time Meantime will send. Timers under 30 seconds are too short to push.
+- **Check before retrying** if Freshbos may already have saved an entry. Switching timers or starting a push closes any earlier push confirmation.
 - **Pick the entry date** next to Billable; it starts as today.
 
 ## Settings
