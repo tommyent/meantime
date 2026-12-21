@@ -238,7 +238,6 @@ func checkWindowRedesign() async throws {
     let model = AppModel()
     model.idleMinutes = 0
     model.loggedIn = true
-    model.roundMinutes = 0
     model.catalog = Catalog(clients: [FBClient(id: 1, organization: "Acme"), FBClient(id: 2, organization: "Globex")],
                             projects: [FBProject(id: 10, title: "Site", clientId: 1), FBProject(id: 11, title: "Site", clientId: 1),
                                        FBProject(id: 12, title: "Blog", clientId: 1), FBProject(id: 20, title: "Site", clientId: 2)],
@@ -320,7 +319,6 @@ func checkFieldNeverReselects() async throws {
 func checkUncertainPushNotice() async throws {
     let model = AppModel()
     model.idleMinutes = 0
-    model.roundMinutes = 0
     model.catalog.pulledAt = Date()
     var timer = TimerDraft()
     timer.clientId = 1
@@ -407,7 +405,6 @@ func checkPushShortcut() async throws {
     let model = AppModel()
     model.idleMinutes = 0
     model.loggedIn = true
-    model.roundMinutes = 0
     var pushable = TimerDraft(); pushable.clientId = 1; pushable.projectId = 10; pushable.accumulated = 900
     model.timers = [pushable]; model.currentId = pushable.id; model.now = Date(); model.syncEditFromLive()
     precondition(model.canPush() == nil, "the fixture must be pushable, or this check proves nothing")

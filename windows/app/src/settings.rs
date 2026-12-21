@@ -8,7 +8,7 @@ use eframe::egui::{
     Ui, vec2,
 };
 use meantime_core::freshbos::scrub;
-use meantime_core::{AppEngine, ColorMode, KeyCombo, RoundDirection, ShortcutAction};
+use meantime_core::{AppEngine, ColorMode, KeyCombo, ShortcutAction};
 
 #[derive(Clone, Debug)]
 pub enum SettingsAction {
@@ -354,70 +354,6 @@ impl SettingsState {
                     }
                 });
             });
-
-            ui.add_space(6.0);
-            widgets::horizontal_divider(ui, palette);
-            ui.add_space(6.0);
-
-            // Round on push
-            ui.horizontal(|ui| {
-                ui.label("Round on push");
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let selected = match engine.round_minutes {
-                        15 => "15 minutes",
-                        30 => "30 minutes",
-                        _ => "No extra rounding",
-                    };
-                    egui::ComboBox::from_id_salt("round_minutes")
-                        .width(150.0)
-                        .selected_text(selected)
-                        .show_ui(ui, |ui| {
-                            for (mins, label) in [
-                                (0, "No extra rounding"),
-                                (15, "15 minutes"),
-                                (30, "30 minutes"),
-                            ] {
-                                if ui
-                                    .selectable_label(engine.round_minutes == mins, label)
-                                    .clicked()
-                                {
-                                    engine.round_minutes = mins;
-                                    engine.persist();
-                                }
-                            }
-                        });
-                });
-            });
-
-            if engine.round_minutes > 0 {
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    ui.label("Direction");
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let mut dir = engine.round_direction;
-                        if widgets::segmented(
-                            ui,
-                            palette,
-                            &mut dir,
-                            &[
-                                (RoundDirection::Nearest, "Nearest"),
-                                (RoundDirection::Up, "Always up"),
-                                (RoundDirection::Down, "Always down"),
-                            ],
-                        ) {
-                            engine.round_direction = dir;
-                            engine.persist();
-                        }
-                    });
-                });
-            }
-
-            ui.add_space(4.0);
-            ui.label(
-                RichText::new(engine.round_caption())
-                    .size(12.0)
-                    .color(palette.secondary),
-            );
 
             ui.add_space(8.0);
             widgets::horizontal_divider(ui, palette);

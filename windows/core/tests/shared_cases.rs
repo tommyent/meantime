@@ -1,5 +1,4 @@
 //! Tests/shared-cases.json, which the Mac regression run reads too, so both apps keep the same logic.
-use meantime_core::RoundDirection;
 use meantime_core::json::Json;
 use meantime_core::math::{round_for_push, time_unit_value};
 
@@ -17,17 +16,31 @@ fn int(j: &Json, key: &str) -> u32 {
 }
 
 #[test]
+fn legacy_preferences_cannot_change_a_sixteen_minute_push() {
+    use meantime_core::{AppEngine, FixedClock, PersistedState, StubScenario};
+    let clock = FixedClock { offset_secs: 0 };
+    let now = std::time::SystemTime::UNIX_EPOCH;
+    let state = PersistedState::from_json(cases().get("legacyState"), now, &clock).unwrap();
+    let stub = StubScenario::Empty.build_engine(now, &clock);
+    let mut engine = AppEngine::from_parts(
+        None,
+        stub.secrets,
+        Some(state),
+        None,
+        stub.catalog,
+        now,
+        &clock,
+    );
+    assert_eq!(engine.begin_push(now, false).unwrap().requested, 960.0);
+}
+
+#[test]
 fn round_for_push_matches_shared_cases() {
     let all = cases();
     let rounding = all.get("roundForPush").items();
-    assert!(rounding.len() >= 20, "shared cases went missing");
+    assert!(rounding.len() >= 10, "shared cases went missing");
     for c in rounding {
-        let direction = RoundDirection::parse(c.get("direction").as_str().unwrap()).unwrap();
-        let got = round_for_push(
-            c.get("seconds").as_f64().unwrap(),
-            int(c, "increment"),
-            direction,
-        );
+        let got = round_for_push(c.get("seconds").as_f64().unwrap());
         assert_eq!(got, c.get("expect").as_f64().unwrap(), "shared case {c:?}");
     }
 }

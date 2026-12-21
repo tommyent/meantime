@@ -1,27 +1,27 @@
 {
   "about": "Logic cases both apps must agree on. The Mac regression run (Tests/check.py) and the Windows core tests (windows/core/tests/shared_cases.rs) both read this file.",
+  "legacyState": {
+    "live": {
+      "id": "227FA3A9-7444-4136-B46D-D424772EE65A",
+      "createdAt": "2026-12-21T14:00:00Z", "entryDate": "2026-12-21T00:00:00Z",
+      "accumulated": 960, "clientId": 1, "projectId": 10, "note": "Design", "billable": true
+    },
+    "recents": [], "idleMinutes": 5, "hotKeyCode": 0, "hotKeyModifiers": 0,
+    "roundMinutes": 15, "roundDirection": "up"
+  },
   "roundForPush": [
-    {"seconds": 0, "increment": 15, "direction": "nearest", "expect": 0},
-    {"seconds": 60, "increment": 0, "direction": "nearest", "expect": 60},
-    {"seconds": 29.9, "increment": 0, "direction": "nearest", "expect": 0},
-    {"seconds": 30.7, "increment": 0, "direction": "nearest", "expect": 60},
-    {"seconds": 89, "increment": 0, "direction": "nearest", "expect": 60},
-    {"seconds": 90, "increment": 0, "direction": "nearest", "expect": 120},
-    {"seconds": 60, "increment": 15, "direction": "nearest", "expect": 900},
-    {"seconds": 1320, "increment": 15, "direction": "nearest", "expect": 900},
-    {"seconds": 1380, "increment": 15, "direction": "nearest", "expect": 1800},
-    {"seconds": 480, "increment": 30, "direction": "nearest", "expect": 1800},
-    {"seconds": 60, "increment": 15, "direction": "up", "expect": 900},
-    {"seconds": 900, "increment": 15, "direction": "up", "expect": 900},
-    {"seconds": 960, "increment": 15, "direction": "up", "expect": 1800},
-    {"seconds": 840, "increment": 15, "direction": "down", "expect": 0},
-    {"seconds": 960, "increment": 15, "direction": "down", "expect": 900},
-    {"seconds": 2640, "increment": 30, "direction": "down", "expect": 1800},
-    {"seconds": 900.12, "increment": 15, "direction": "up", "expect": 900},
-    {"seconds": 1800.5, "increment": 30, "direction": "up", "expect": 1800},
-    {"seconds": 900.9, "increment": 15, "direction": "nearest", "expect": 900},
-    {"seconds": 960.4, "increment": 15, "direction": "down", "expect": 900},
-    {"seconds": 0.5, "increment": 15, "direction": "nearest", "expect": 0}
+    {"seconds": 0, "expect": 0},
+    {"seconds": 29.9, "expect": 0},
+    {"seconds": 30, "expect": 60},
+    {"seconds": 60, "expect": 60},
+    {"seconds": 89.9, "expect": 60},
+    {"seconds": 90, "expect": 120},
+    {"seconds": 900, "expect": 900},
+    {"seconds": 929.9, "expect": 900},
+    {"seconds": 930, "expect": 960},
+    {"seconds": 960, "expect": 960},
+    {"seconds": 1320, "expect": 1320},
+    {"seconds": 1800.5, "expect": 1800}
   ],
   "timeUnitValue": [
     {"digits": "1000", "current": 1000, "upperBound": 999, "expect": 1000},

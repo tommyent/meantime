@@ -42,38 +42,9 @@ func runSelfCheck() {
     precondition(timeUnitValue("99999999999999999999", current: 5, upperBound: 59) == 59,
                  "a paste too long for Int clamps to the limit, never to zero")
 
-    // Rounding — nearest
-    precondition(roundForPush(0, incrementMinutes: 15, direction: .nearest) == 0)
-    precondition(roundForPush(60, incrementMinutes: 0, direction: .nearest) == 60)
-    precondition(roundForPush(60, incrementMinutes: 15, direction: .nearest) == 900, "1 min never bills as zero")
-    precondition(roundForPush(22 * 60, incrementMinutes: 15, direction: .nearest) == 900)
-    precondition(roundForPush(23 * 60, incrementMinutes: 15, direction: .nearest) == 1800)
-    precondition(roundForPush(8 * 60, incrementMinutes: 30, direction: .nearest) == 1800)
-    // Rounding — up
-    precondition(roundForPush(60, incrementMinutes: 15, direction: .up) == 900)
-    precondition(roundForPush(15 * 60, incrementMinutes: 15, direction: .up) == 900, "exact increment stays put")
-    precondition(roundForPush(16 * 60, incrementMinutes: 15, direction: .up) == 1800)
-    // Rounding — down
-    precondition(roundForPush(14 * 60, incrementMinutes: 15, direction: .down) == 0, "under one increment floors to zero")
-    precondition(roundForPush(16 * 60, incrementMinutes: 15, direction: .down) == 900)
-    precondition(roundForPush(44 * 60, incrementMinutes: 30, direction: .down) == 1800)
-    // Rounding works on the whole seconds the clock shows: 0:15:00 with up to 15 pushes 0:15.
-    precondition(roundForPush(900.12, incrementMinutes: 15, direction: .up) == 900, "sub-seconds never add an increment")
-    precondition(roundForPush(1800.5, incrementMinutes: 30, direction: .up) == 1800)
-    precondition(roundForPush(900.9, incrementMinutes: 15, direction: .nearest) == 900)
-    precondition(roundForPush(960.4, incrementMinutes: 15, direction: .down) == 900)
-    precondition(roundForPush(0.5, incrementMinutes: 15, direction: .nearest) == 0, "a clock at 0:00:00 pushes nothing")
     // Whole-minute normalization, including the zero-result boundary.
     for (input, saved) in [(0, 0), (1, 0), (29, 0), (30, 60), (59, 60), (60, 60), (61, 60), (89, 60), (90, 120)] {
-        precondition(roundForPush(Double(input), incrementMinutes: 0, direction: .nearest) == Double(saved))
-    }
-    for increment in [15, 30] {
-        let seconds = Double(increment * 60)
-        precondition(roundForPush(seconds - 1, incrementMinutes: increment, direction: .down) == 0)
-        precondition(roundForPush(seconds, incrementMinutes: increment, direction: .up) == seconds)
-        precondition(roundForPush(seconds + 1, incrementMinutes: increment, direction: .up) == seconds * 2)
-        precondition(roundForPush(seconds * 1.5 - 1, incrementMinutes: increment, direction: .nearest) == seconds)
-        precondition(roundForPush(seconds * 1.5, incrementMinutes: increment, direction: .nearest) == seconds * 2)
+        precondition(roundForPush(Double(input)) == Double(saved))
     }
 
     // started_at day clipping

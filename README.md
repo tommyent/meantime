@@ -15,7 +15,7 @@ Download Meantime from Releases: [macOS](https://github.com/tommyent/meantime/re
 
 - Run one timer per task, each with a client, project, optional service and notes. Switching to another timer pauses the running one.
 - Start or pause the current timer, or open the timer panel, from any app with shortcuts you set in Settings.
-- Push a timer's time to Freshbos as a time entry, optionally rounded to 15 or 30 minutes (up, down or to the nearest).
+- Log time to the nearest minute. Set billing increments in Freshbos.
 - Get a warning when you've been idle with a timer running, and remove the idle time.
 - See what you've pushed today under the title.
 - Choose a Glass or Solid look on macOS (Solid on Windows), and light, dark or your system's own setting.
@@ -25,7 +25,7 @@ Download Meantime from Releases: [macOS](https://github.com/tommyent/meantime/re
 
 ## Windows
 
-Meantime for Windows is an unsigned beta (no automatic updates yet) with the same timers, Freshbos push and rounding, idle warning, global shortcuts, Light/Dark/System mode, and Launch at login, living in the Windows notification area.
+Meantime for Windows is an unsigned beta (no automatic updates yet) with the same timers, Freshbos push, idle warning, global shortcuts, Light/Dark/System mode, and Launch at login, living in the Windows notification area.
 
 <p align="center"><img src="docs/images/windows-panel-light.png" width="380" alt="Meantime's timer panel on Windows 11 in Light mode"> <img src="docs/images/windows-window-dark.png" width="380" alt="The full Meantime window on Windows 11 in Dark mode"></p>
 
@@ -50,7 +50,7 @@ Meantime offers to check for updates by itself. To check now, choose **Check for
 - **Open the full window** with the window button at the top of the panel.
 - **Set the time by hand:** pause the timer, then click the hours, minutes or seconds and type.
 - **Start a new timer** with ⌘N, or the + next to Timers. It pauses the current one and keeps it in the list.
-- **Push** with the Push button or ⌘↩. The line under the clock says what will be pushed after rounding.
+- **Push** with the Push button or ⌘↩. The line under the clock shows the time Meantime will send. Timers under 30 seconds are too short to push.
 - **Pick the entry date** next to Billable; it starts as today.
 
 ## Settings
@@ -58,7 +58,7 @@ Meantime offers to check for updates by itself. To check now, choose **Check for
 Open Settings with the gear in the panel or the window.
 
 - **Freshbos:** your Freshbos address and token (see below).
-- **Timer:** rounding on push (none, 15 or 30 minutes; nearest, always up or always down), the idle warning, the shortcuts to open the timer panel and to start or pause the timer, and Launch at login.
+- **Timer:** the idle warning, the shortcuts to open the timer panel and to start or pause the timer, and Launch at login.
 - **Appearance:** Theme (Glass or Solid) for the window and the panel, and Mode (System, Light or Dark).
 
 <p align="center"><img src="docs/images/panel-solid-dark.jpg" width="400" alt="The timer panel in Solid, dark"></p>

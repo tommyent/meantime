@@ -26,8 +26,6 @@ final class AppModel: ObservableObject {
 
     // Settings
     @Published var idleMinutes: Double  // 0 = idle warning off
-    @Published var roundMinutes: Int    // 0 = whole minutes; else 15 / 30
-    @Published var roundDirection: RoundDirection
     @Published var theme: Theme
     @Published var colorMode: ColorMode
     @Published var shortcuts: [ShortcutAction: KeyCombo]
@@ -72,8 +70,6 @@ final class AppModel: ObservableObject {
         lastPushed = s?.lastPushed
         pushLog = s?.pushLog ?? []
         idleMinutes = s?.idleMinutes ?? 5
-        roundMinutes = [0, 15, 30].contains(s?.roundMinutes ?? 0) ? (s?.roundMinutes ?? 0) : 0
-        roundDirection = s?.roundDirection ?? .nearest
         theme = s?.theme ?? .glass
         colorMode = s?.colorMode ?? .system
         // No shortcut until one is recorded: a default can take another app's (⌃⌥⌘M took Sukusho's Maximize),
@@ -112,7 +108,7 @@ final class AppModel: ObservableObject {
     var projectName: String { catalog.projects.first { $0.id == live.projectId }?.title ?? "" }
 
     var roundedElapsed: TimeInterval {
-        roundForPush(elapsed, incrementMinutes: roundMinutes, direction: roundDirection)
+        roundForPush(elapsed)
     }
 
     var today: (seconds: TimeInterval, entries: Int) { todayTotal(pushLog, on: now) }
@@ -167,7 +163,7 @@ final class AppModel: ObservableObject {
                 live: live, recents: timers.filter { $0.id != currentId }, lastPushed: lastPushed,
                 idleMinutes: idleMinutes, hotKeyCode: toggle?.code ?? 0,
                 hotKeyModifiers: toggle?.modifiers ?? KeyCombo.unregistrableModifiers,
-                hotKeyLabel: toggle?.label ?? "", roundMinutes: roundMinutes, roundDirection: roundDirection,
+                hotKeyLabel: toggle?.label ?? "",
                 pushLog: pushLog, currentIndex: currentIndex, theme: theme, colorMode: colorMode,
                 // Always written, so a file without them is 0.5.0's.
                 panelKeyCode: panel?.code ?? 0, panelKeyModifiers: panel?.modifiers ?? KeyCombo.unregistrableModifiers,
@@ -435,11 +431,9 @@ final class AppModel: ObservableObject {
         if live.elapsed(at: date) < 1 { return "Nothing to push." }
         if live.clientId == nil { return "Pick a client." }
         if live.projectId == nil { return "Pick a project." }
-        let duration = roundForPush(live.elapsed(at: date), incrementMinutes: roundMinutes, direction: roundDirection)
+        let duration = roundForPush(live.elapsed(at: date))
         if duration < 1 {
-            return roundMinutes == 0
-                ? "Time is pushed in whole minutes. Keep at least 30 seconds before pushing."
-                : "Rounds down to 0:00 — nothing to push."
+            return "Time is pushed in whole minutes. Keep at least 30 seconds before pushing."
         }
         return nil
     }
@@ -462,7 +456,7 @@ final class AppModel: ObservableObject {
         let pushedAt = Date()
         var draft = live
         let wasRunning = draft.isRunning
-        draft.accumulated = roundForPush(draft.elapsed(at: pushedAt), incrementMinutes: roundMinutes, direction: roundDirection)
+        draft.accumulated = roundForPush(draft.elapsed(at: pushedAt))
         draft.runningSince = nil
         let requested = draft.accumulated
         var record = PushRecord(at: pushedAt, seconds: 0, clientId: draft.clientId, projectId: draft.projectId,

@@ -227,7 +227,7 @@ Task { @MainActor in
         let model = AppModel()
         @MainActor func reset() {
             model.timers = [a, b]; model.currentId = a.id; model.pushLog = []
-            model.now = Date(); model.roundMinutes = 0; model.roundDirection = .nearest
+            model.now = Date()
             model.idleMinutes = 0
             model.loggedIn = true
             model.dismissUndo(); model.syncEditFromLive(); model.persist()

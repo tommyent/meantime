@@ -1,4 +1,4 @@
-//! Meantime for Windows core: timer models, rounding, idle rollback, Freshbos client, secrets,
+//! Meantime for Windows core: timer models, idle rollback, Freshbos client, secrets,
 //! persistence, and stub fixtures.
 
 pub mod engine;
@@ -17,7 +17,7 @@ pub use freshbos::{FbError, FreshbosClient};
 pub use http::{HttpClient, Request, Response, UreqClient};
 pub use model::{
     Catalog, ColorMode, FbClient, FbProject, FbService, IdlePrompt, KeyCombo, PersistedState,
-    ProjectCompletion, PushRecord, RoundDirection, ShortcutAction, TimerDraft,
+    ProjectCompletion, PushRecord, ShortcutAction, TimerDraft,
 };
 pub use secrets::Secrets;
 pub use storage::{RunningGuard, data_dir};
