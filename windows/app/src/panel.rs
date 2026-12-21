@@ -32,9 +32,8 @@ pub enum ViewAction {
 #[derive(Clone, Debug)]
 enum ConfirmDialog {
     Delete(TimerDraft),
-    /// The push confirmations hold the id of the timer they were opened for.
-    TinyPush(String),
-    UncertainPush(String),
+    TinyPush(String, u64),
+    UncertainPush(String, u64),
 }
 
 #[derive(Default)]
@@ -97,10 +96,10 @@ impl TimerViewState {
         let mut actions = Vec::new();
         self.sync_query_from_engine(engine);
         self.sync_clock_drafts(engine, false);
-        // The window and the tray panel share the engine: if the other one switched timers, a push
-        // confirmation left open here would push the wrong timer, so it closes.
-        if let Some(ConfirmDialog::TinyPush(id) | ConfirmDialog::UncertainPush(id)) = &self.dialog
-            && *id != engine.current_id
+        // The other view can switch timers or start and finish a push between frames.
+        if let Some(ConfirmDialog::TinyPush(id, count) | ConfirmDialog::UncertainPush(id, count)) =
+            &self.dialog
+            && (*id != engine.current_id || *count != engine.pushes_started)
         {
             self.dialog = None;
         }
@@ -1226,11 +1225,17 @@ impl TimerViewState {
             return;
         }
         if engine.live().push_uncertain == Some(true) {
-            self.dialog = Some(ConfirmDialog::UncertainPush(engine.current_id.clone()));
+            self.dialog = Some(ConfirmDialog::UncertainPush(
+                engine.current_id.clone(),
+                engine.pushes_started,
+            ));
             return;
         }
         if engine.elapsed() < 60.0 {
-            self.dialog = Some(ConfirmDialog::TinyPush(engine.current_id.clone()));
+            self.dialog = Some(ConfirmDialog::TinyPush(
+                engine.current_id.clone(),
+                engine.pushes_started,
+            ));
             return;
         }
         actions.push(ViewAction::Push {
@@ -1292,7 +1297,7 @@ impl TimerViewState {
                             }
                         });
                     }
-                    ConfirmDialog::TinyPush(_) => {
+                    ConfirmDialog::TinyPush(..) => {
                         let rounded = format_hm(engine.rounded_elapsed());
                         ui.label(RichText::new("Push short timer?").size(15.0).strong());
                         ui.add_space(6.0);
@@ -1321,7 +1326,7 @@ impl TimerViewState {
                             }
                         });
                     }
-                    ConfirmDialog::UncertainPush(_) => {
+                    ConfirmDialog::UncertainPush(..) => {
                         let rounded = format_hm(engine.rounded_elapsed());
                         ui.label(RichText::new("Push again?").size(15.0).strong());
                         ui.add_space(6.0);
@@ -1564,8 +1569,11 @@ mod tests {
             }
         }
 
-        fn open(&mut self, dialog: ConfirmDialog) {
-            self.state.dialog = Some(dialog);
+        fn open_tiny_push(&mut self) {
+            self.state.dialog = Some(ConfirmDialog::TinyPush(
+                self.engine.current_id.clone(),
+                self.engine.pushes_started,
+            ));
             self.frames(3);
         }
 
@@ -1580,7 +1588,7 @@ mod tests {
     #[test]
     fn confirm_dialog_buttons_get_clicks_after_a_backdrop_dismissal() {
         let mut h = Harness::new();
-        h.open(ConfirmDialog::TinyPush(h.engine.current_id.clone()));
+        h.open_tiny_push();
         h.click(center_of(&h.nodes, "Push short timer?"));
         assert!(
             h.state.dialog.is_some(),
@@ -1592,7 +1600,7 @@ mod tests {
         assert_eq!(h.pushes(), 0);
 
         // A backdrop click once moved the backdrop above the dialog for every later dialog.
-        h.open(ConfirmDialog::TinyPush(h.engine.current_id.clone()));
+        h.open_tiny_push();
         let push = format!("Push {}", format_hm(h.engine.rounded_elapsed()));
         h.click(center_of(&h.nodes, &push));
         assert_eq!(
@@ -1606,7 +1614,7 @@ mod tests {
     #[test]
     fn a_push_confirmation_left_open_never_pushes_another_timer() {
         let mut h = Harness::new();
-        h.open(ConfirmDialog::TinyPush(h.engine.current_id.clone()));
+        h.open_tiny_push();
         let push = format!("Push {}", format_hm(h.engine.rounded_elapsed()));
         let at = center_of(&h.nodes, &push);
 
@@ -1620,6 +1628,43 @@ mod tests {
             "a Push confirmed for one timer must not push the timer another view switched to"
         );
         assert!(h.state.dialog.is_none(), "the stale confirmation closes");
+    }
+
+    #[test]
+    fn a_push_confirmation_left_open_never_pushes_the_same_timer_twice() {
+        let mut h = Harness::new();
+        h.engine = StubScenario::Typical.build_engine(h.now, &CLOCK);
+        h.engine.live_mut().accumulated = 40.0;
+        h.state.trigger_push(&mut h.engine, h.now, &mut h.actions);
+        h.frames(3);
+        let push = format!("Push {}", format_hm(h.engine.rounded_elapsed()));
+        let at = center_of(&h.nodes, &push);
+
+        // The tray can finish a push between window frames. The running timer is billable again.
+        let sub = h.engine.begin_push(h.now, false).unwrap();
+        h.now += Duration::from_secs(40);
+        h.engine.finish_push_ok(sub, 402, 60.0, h.now, &CLOCK);
+        assert!(h.engine.can_push(h.now, false).is_none());
+        h.frames(2);
+        h.click(at);
+        assert_eq!(h.pushes(), 0, "the stale confirmation must not push again");
+        assert!(h.state.dialog.is_none(), "the stale confirmation closes");
+    }
+
+    #[test]
+    fn an_uncertain_push_confirmation_closes_when_a_retry_starts() {
+        let mut h = Harness::new();
+        h.engine = StubScenario::Typical.build_engine(h.now, &CLOCK);
+        h.engine.live_mut().push_uncertain = Some(true);
+        h.state.trigger_push(&mut h.engine, h.now, &mut h.actions);
+        h.frames(3);
+        assert!(h.state.dialog.is_some());
+        h.engine.begin_push(h.now, true).unwrap();
+        h.frames(2);
+        assert!(
+            h.state.dialog.is_none(),
+            "a retry invalidates the old confirmation"
+        );
     }
 
     #[test]
