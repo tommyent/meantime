@@ -113,6 +113,8 @@ struct MainView: View {
         .onChange(of: model.live.projectId) { _, _ in syncQueryFromLive() }
         .onChange(of: model.currentId) { _, _ in
             editingNotes = false
+            confirmTinyPush = false
+            confirmUncertainPush = false
             syncQueryFromLive()
         }
         .onChange(of: model.catalog.pulledAt) { _, _ in syncQueryFromLive() }

@@ -59,6 +59,7 @@ pub struct AppEngine {
     pub billing_notice: Option<String>,
     unsaved_entry_id: Option<i64>,
     pub pushing: bool,
+    pub pushes_started: u64,
     pub pulling: bool,
     last_auto_pull_attempt: Option<SystemTime>,
 
@@ -166,6 +167,7 @@ impl AppEngine {
             billing_notice: None,
             unsaved_entry_id: None,
             pushing: false,
+            pushes_started: 0,
             pulling: false,
             last_auto_pull_attempt: None,
             undo_message: None,
@@ -942,6 +944,7 @@ impl AppEngine {
             return Err(err);
         }
         self.pushing = true;
+        self.pushes_started += 1;
         self.push_error = None;
         self.billing_notice = None;
         let mut draft_to_send = self.live().clone();

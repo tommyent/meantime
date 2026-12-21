@@ -40,6 +40,10 @@ replace("TimeMath.swift", "try FileManager.default.moveItem(at: stateURL, to: co
 replace("AppModel.swift", "SMAppService.mainApp", "RegressionLoginService.shared")
 replace("HotKey.swift", "RegisterEventHotKey(", "RegressionHotKey.register(")
 replace("HotKey.swift", "UnregisterEventHotKey(", "RegressionHotKey.unregister(")
+# Let the panel routing check supply an offscreen window and record requests to bring it forward.
+replace("MeantimeApp.swift", "private var window: NSWindow?", "var window: NSWindow?")
+present = "func presentWindow(stealFocus: Bool = true, openSettings: Bool = false) {"
+replace("MeantimeApp.swift", present, present + "\n        if let test = window as? RegressionWindow { test.presented = true; return }")
 env = dict(os.environ, CLANG_MODULE_CACHE_PATH=str(work / "clang-cache"),
            SWIFTPM_MODULECACHE_OVERRIDE=str(work / "swift-cache"), MEANTIME_REGRESSION="1", NSUnbufferedIO="YES",
            MEANTIME_SHARED_CASES=str(repo / "Tests/shared-cases.json"))
@@ -49,9 +53,10 @@ subprocess.run(["swift", "build", "--package-path", str(work), "--disable-sandbo
                 "-Xcc", f"-fmodules-cache-path={work}/clang-cache",
                 "-Xswiftc", "-module-cache-path", "-Xswiftc", str(work / "swift-cache")],
                env=env, check=True)
-result = subprocess.run([str(work / ".build/debug/Meantime")], env=env, check=True,
+result = subprocess.run([str(work / ".build/debug/Meantime")], env=env,
                         stdout=subprocess.PIPE, text=True)
 print(result.stdout, end="", flush=True)
+result.check_returncode()
 assert "All regression checks passed" in result.stdout, "Regression app exited before completing checks"
 
 # Exercise the actual release verifier against both rejected and accepted Mach-O stamps.
