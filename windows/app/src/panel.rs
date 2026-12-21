@@ -96,11 +96,15 @@ impl TimerViewState {
         let mut actions = Vec::new();
         self.sync_query_from_engine(engine);
         self.sync_clock_drafts(engine, false);
-        // The other view can switch timers or start and finish a push between frames.
-        if let Some(ConfirmDialog::TinyPush(id, count) | ConfirmDialog::UncertainPush(id, count)) =
-            &self.dialog
-            && (*id != engine.current_id || *count != engine.pushes_started)
-        {
+        // The other view can delete or switch timers or start and finish a push between frames.
+        let stale = match &self.dialog {
+            Some(ConfirmDialog::Delete(id)) => !engine.timers.iter().any(|t| t.id == *id),
+            Some(ConfirmDialog::TinyPush(id, count) | ConfirmDialog::UncertainPush(id, count)) => {
+                *id != engine.current_id || *count != engine.pushes_started
+            }
+            None => false,
+        };
+        if stale {
             self.dialog = None;
         }
 
@@ -1270,7 +1274,6 @@ impl TimerViewState {
                 match dialog {
                     ConfirmDialog::Delete(id) => {
                         let Some(draft) = engine.timers.iter().find(|t| t.id == id) else {
-                            self.dialog = None;
                             return;
                         };
                         let name = engine.label_for(draft);
@@ -1702,10 +1705,15 @@ mod tests {
     fn a_delete_confirmation_closes_when_the_other_view_removes_its_timer() {
         let mut h = Harness::new();
         h.open_delete();
+        assert!(h.ctx.memory(|m| m.top_modal_layer()).is_some());
         let id = h.engine.current_id.clone();
         h.engine.remove_timer(&id, h.now, &CLOCK);
-        h.frames(2);
+        h.frames(1);
         assert!(h.state.dialog.is_none());
+        assert!(
+            h.ctx.memory(|m| m.top_modal_layer()).is_none(),
+            "the frame that closes it must not draw an empty dialog"
+        );
     }
 
     #[test]
