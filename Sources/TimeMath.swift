@@ -85,10 +85,6 @@ struct PushRecord: Codable, Equatable {
     var error: String?         // set on a failed push; such records don't count toward totals
 }
 
-enum RoundDirection: String, Codable, CaseIterable {
-    case nearest, up, down
-}
-
 /// How the full window and the menu bar panel look.
 enum Theme: String, Codable, CaseIterable {
     case glass, solid
@@ -107,8 +103,6 @@ struct PersistedState: Codable {
     var hotKeyCode: UInt32
     var hotKeyModifiers: UInt32
     var hotKeyLabel: String?
-    var roundMinutes: Int?
-    var roundDirection: RoundDirection?
     var pushLog: [PushRecord]?
     var currentIndex: Int?   // position of `live` in the unified list; recents = the other rows
     var theme: Theme?
@@ -149,21 +143,9 @@ func timeUnitValue(_ digits: String, current: Int, upperBound: Int) -> Int {
     return parsed == current ? current : min(parsed, upperBound)
 }
 
-/// Round for billing. 0 is the nearest whole minute; otherwise 15 or 30.
-/// nearest: any time under half an increment still bills one, so a real stint never pushes zero.
-/// up: always the next increment. down: floor — under one increment becomes 0 (refused at push).
-func roundForPush(_ t: TimeInterval, incrementMinutes: Int, direction: RoundDirection) -> TimeInterval {
-    let t = max(0, t).rounded(.towardZero) // the whole seconds the clock shows
-    guard incrementMinutes > 0 else { return (t / 60).rounded() * 60 }
-    guard t > 0 else { return 0 }
-    let inc = TimeInterval(incrementMinutes * 60)
-    switch direction {
-    case .up: return (t / inc).rounded(.up) * inc
-    case .down: return (t / inc).rounded(.down) * inc
-    case .nearest:
-        let r = (t / inc).rounded() * inc
-        return r < inc ? inc : r
-    }
+/// Freshbos logs whole minutes. Billing increments are applied there.
+func roundForPush(_ elapsed: TimeInterval) -> TimeInterval {
+    (max(0, elapsed) / 60).rounded() * 60
 }
 
 /// Raised when the running timer crosses the idle threshold. The clock keeps

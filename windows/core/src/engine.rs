@@ -7,8 +7,8 @@ use crate::math::{
     timer_configured, timer_has_custom_date, timers_pruning_blanks, today_summary, today_total,
 };
 use crate::model::{
-    Catalog, ColorMode, IdlePrompt, KeyCombo, PersistedState, PushRecord, RoundDirection,
-    ShortcutAction, TimerDraft,
+    Catalog, ColorMode, IdlePrompt, KeyCombo, PersistedState, PushRecord, ShortcutAction,
+    TimerDraft,
 };
 use crate::secrets::Secrets;
 use crate::storage::{StateLoad, load_catalog, load_state, save_catalog, save_state};
@@ -44,8 +44,6 @@ pub struct AppEngine {
     pub catalog: Catalog,
 
     pub idle_minutes: u32,
-    pub round_minutes: u32,
-    pub round_direction: RoundDirection,
     pub color_mode: ColorMode,
     pub shortcuts: HashMap<ShortcutAction, KeyCombo>,
     pub hot_key_error: Option<String>,
@@ -151,10 +149,6 @@ impl AppEngine {
             edit_seconds: 0,
             catalog,
             idle_minutes: loaded.as_ref().map_or(5, |s| s.idle_minutes),
-            round_minutes: loaded.as_ref().map_or(0, |s| s.round_minutes),
-            round_direction: loaded
-                .as_ref()
-                .map_or(RoundDirection::Nearest, |s| s.round_direction),
             color_mode: loaded.as_ref().map_or(ColorMode::System, |s| s.color_mode),
             shortcuts,
             hot_key_error: None,
@@ -203,7 +197,7 @@ impl AppEngine {
     }
 
     pub fn rounded_elapsed(&self) -> f64 {
-        round_for_push(self.elapsed(), self.round_minutes, self.round_direction)
+        round_for_push(self.elapsed())
     }
 
     pub fn today(&self, clock: &dyn LocalClock) -> (f64, usize) {
@@ -338,28 +332,12 @@ impl AppEngine {
             return None;
         }
         let rounded = self.rounded_elapsed();
-        if self.round_minutes == 0 {
-            if rounded < 1.0 {
-                return Some(("Under 30s is too short to push".to_owned(), true));
-            }
-            return Some((
-                format!("Pushes as {} · nearest minute", format_hm(rounded)),
-                false,
-            ));
+        if rounded < 1.0 {
+            return Some(("Under 30s is too short to push".to_owned(), true));
         }
-        let dir = match self.round_direction {
-            RoundDirection::Nearest => "nearest",
-            RoundDirection::Up => "up to",
-            RoundDirection::Down => "down to",
-        };
-        let warn = rounded < 1.0;
         Some((
-            format!(
-                "Pushes as {} · {dir} {} min",
-                format_hm(rounded),
-                self.round_minutes
-            ),
-            warn,
+            format!("Pushes as {} · nearest minute", format_hm(rounded)),
+            false,
         ))
     }
 
@@ -375,23 +353,6 @@ impl AppEngine {
             if c == 1 { "client" } else { "clients" },
             if p == 1 { "project" } else { "projects" }
         )
-    }
-
-    pub fn round_caption(&self) -> &'static str {
-        if self.round_minutes == 0 {
-            return "Time is pushed to the nearest whole minute. Under 30 seconds cannot be submitted. The clock stays exact.";
-        }
-        match self.round_direction {
-            RoundDirection::Nearest => {
-                "Only the time sent to Freshbos is rounded — the clock on screen stays exact. Under half an increment rounds up to one so you never push zero."
-            }
-            RoundDirection::Up => {
-                "Only the time sent to Freshbos is rounded — the clock on screen stays exact. Any time bills at least one increment."
-            }
-            RoundDirection::Down => {
-                "Only the time sent to Freshbos is rounded — the clock on screen stays exact. Time under one increment pushes as zero and is refused."
-            }
-        }
     }
 
     // MARK: Persistence
@@ -423,8 +384,6 @@ impl AppEngine {
                 .collect(),
             last_pushed: self.last_pushed.clone(),
             idle_minutes: self.idle_minutes,
-            round_minutes: self.round_minutes,
-            round_direction: self.round_direction,
             push_log: self.push_log.clone(),
             current_index: self.current_index(),
             color_mode: self.color_mode,
@@ -899,17 +858,10 @@ impl AppEngine {
         if self.live().project_id.is_none() {
             return Some("Pick a project.".into());
         }
-        let duration = round_for_push(
-            self.live().elapsed(now),
-            self.round_minutes,
-            self.round_direction,
-        );
-        if duration < 1.0 {
-            return Some(if self.round_minutes == 0 {
-                "Time is pushed in whole minutes. Keep at least 30 seconds before pushing.".into()
-            } else {
-                "Rounds down to 0:00 — nothing to push.".into()
-            });
+        if round_for_push(self.live().elapsed(now)) < 1.0 {
+            return Some(
+                "Time is pushed in whole minutes. Keep at least 30 seconds before pushing.".into(),
+            );
         }
         None
     }
@@ -949,11 +901,7 @@ impl AppEngine {
         self.billing_notice = None;
         let mut draft_to_send = self.live().clone();
         let was_running = draft_to_send.is_running();
-        let requested = round_for_push(
-            draft_to_send.elapsed(now),
-            self.round_minutes,
-            self.round_direction,
-        );
+        let requested = round_for_push(draft_to_send.elapsed(now));
         draft_to_send.accumulated = requested;
         draft_to_send.running_since = None;
         Ok(PushSubmission {
@@ -1311,25 +1259,23 @@ mod tests {
     fn push_resets_running_timer_keeping_wait_time_and_updates_today() {
         let t0 = parse_iso8601("2026-12-18T15:00:00Z").unwrap();
         let mut engine = test_engine(t0);
-        engine.round_minutes = 15;
-        engine.round_direction = RoundDirection::Nearest;
         engine.set_client_project(1, 10);
         engine.live_mut().accumulated = 600.0;
         engine.play(t0, &EST);
 
-        let t_submit = try_add_secs(t0, 60.0).unwrap(); // 11 min -> rounds to 15 min (900s)
+        let t_submit = try_add_secs(t0, 60.0).unwrap(); // 11 min
         let sub = engine.begin_push(t_submit, false).unwrap();
-        assert_eq!(sub.requested, 900.0);
+        assert_eq!(sub.requested, 660.0);
         assert_eq!(engine.live().push_uncertain, Some(true));
 
         let t_done = try_add_secs(t_submit, 3.0).unwrap(); // 3s HTTP wait
-        engine.finish_push_ok(sub, 77, 900.0, t_done, &EST);
+        engine.finish_push_ok(sub, 77, 660.0, t_done, &EST);
         assert!(engine.live().is_running());
         assert!(
             (engine.elapsed() - 3.0).abs() < 0.01,
             "HTTP wait time retained"
         );
-        assert_eq!(engine.today(&EST), (900.0, 1));
+        assert_eq!(engine.today(&EST), (660.0, 1));
         assert!(engine.live().push_uncertain.is_none());
     }
 

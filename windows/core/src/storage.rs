@@ -165,7 +165,7 @@ impl RunningGuard {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::model::{ColorMode, KeyCombo, RoundDirection, TimerDraft};
+    use crate::model::{ColorMode, KeyCombo, TimerDraft};
     use crate::time::{FixedClock, try_from_unix};
 
     pub struct TempDir(pub PathBuf);
@@ -212,8 +212,6 @@ pub(crate) mod tests {
             recents: vec![],
             last_pushed: None,
             idle_minutes: 10,
-            round_minutes: 15,
-            round_direction: RoundDirection::Up,
             push_log: vec![],
             current_index: 0,
             color_mode: ColorMode::Dark,
@@ -228,8 +226,6 @@ pub(crate) mod tests {
         match load_state(&dir.0, now, &clock) {
             StateLoad::Loaded(loaded) => {
                 assert_eq!(loaded.idle_minutes, 10);
-                assert_eq!(loaded.round_minutes, 15);
-                assert_eq!(loaded.round_direction, RoundDirection::Up);
                 assert_eq!(loaded.color_mode, ColorMode::Dark);
                 assert_eq!(loaded.live.note, "Working on port");
                 assert_eq!(

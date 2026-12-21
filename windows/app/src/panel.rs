@@ -1310,7 +1310,7 @@ impl TimerViewState {
                         ui.add_space(6.0);
                         ui.label(
                             RichText::new(format!(
-                                "Only {} on the clock — rounding bills {rounded}.",
+                                "Only {} on the clock. Push {rounded} to Freshbos?",
                                 format_hms(engine.elapsed())
                             ))
                             .size(13.0)

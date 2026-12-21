@@ -74,26 +74,6 @@ struct SettingsView: View {
             )
             .onChange(of: model.idleMinutes) { _, _ in model.persist() }
 
-            Picker("Round on push", selection: $model.roundMinutes) {
-                Text("No extra rounding").tag(0)
-                Text("15 minutes").tag(15)
-                Text("30 minutes").tag(30)
-            }
-            .onChange(of: model.roundMinutes) { _, _ in model.persist() }
-
-            if model.roundMinutes > 0 {
-                Picker("Direction", selection: $model.roundDirection) {
-                    Text("Nearest").tag(RoundDirection.nearest)
-                    Text("Always up").tag(RoundDirection.up)
-                    Text("Always down").tag(RoundDirection.down)
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: model.roundDirection) { _, _ in model.persist() }
-            }
-            Text(roundCaption)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
             ForEach(ShortcutAction.allCases, id: \.self) { action in
                 HStack {
                     Text("\(action.title):")
@@ -148,18 +128,6 @@ struct SettingsView: View {
             Text("Theme covers the window and the menu bar panel. System follows your Mac's light or dark setting.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-        }
-    }
-
-    private var roundCaption: String {
-        let base = "Only the time sent to Freshbos is rounded — the clock on screen stays exact."
-        guard model.roundMinutes > 0 else {
-            return "Time is pushed to the nearest whole minute. Under 30 seconds cannot be submitted. The clock stays exact."
-        }
-        switch model.roundDirection {
-        case .nearest: return base + " Under half an increment rounds up to one so you never push zero."
-        case .up: return base + " Any time bills at least one increment."
-        case .down: return base + " Time under one increment pushes as zero and is refused."
         }
     }
 

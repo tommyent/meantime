@@ -94,7 +94,7 @@ struct MainView: View {
             Button("Delete timer", role: .destructive) { confirmDelete.map(model.removeTimer) }
         }
         .confirmationDialog(
-            "Only \(formatHMS(model.elapsed)) on the clock — rounding bills \(formatHM(model.roundedElapsed)).",
+            "Only \(formatHMS(model.elapsed)) on the clock. Push \(formatHM(model.roundedElapsed)) to Freshbos?",
             isPresented: $confirmTinyPush
         ) {
             Button("Push \(formatHM(model.roundedElapsed))") { Task { await model.push() } }
@@ -316,17 +316,9 @@ struct MainView: View {
 
     private var pushPreview: (text: String, warning: Bool)? {
         guard model.elapsed >= 1 else { return nil }
-        if model.roundMinutes == 0 {
-            return model.roundedElapsed == 0
-                ? ("Under 30s is too short to push", true)
-                : ("Pushes as \(formatHM(model.roundedElapsed)) · nearest minute", false)
-        }
-        let dir = switch model.roundDirection {
-        case .nearest: "nearest"
-        case .up: "up to"
-        case .down: "down to"
-        }
-        return ("Pushes as \(formatHM(model.roundedElapsed)) · \(dir) \(model.roundMinutes) min", false)
+        return model.roundedElapsed == 0
+            ? ("Under 30s is too short to push", true)
+            : ("Pushes as \(formatHM(model.roundedElapsed)) · nearest minute", false)
     }
 
     private var pushButton: some View {
@@ -472,7 +464,6 @@ struct MainView: View {
             confirmUncertainPush = true
             return
         }
-        // Rounding turns a stray couple of seconds into a full billed increment — confirm first.
         if model.elapsed < 60 {
             confirmTinyPush = true
             return

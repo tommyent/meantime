@@ -1,7 +1,7 @@
-//! Pure time math, rounding, entry-date clipping, today totals, notes preview, and list retention.
+//! Pure time math, entry-date clipping, today totals, notes preview, and list retention.
 //! Mirrors `Sources/TimeMath.swift` and `Sources/SelfCheck.swift` from the Mac app.
 
-use crate::model::{Catalog, ProjectCompletion, PushRecord, RoundDirection, TimerDraft};
+use crate::model::{Catalog, ProjectCompletion, PushRecord, TimerDraft};
 use crate::time::{CivilDate, CivilDateTime, LocalClock, try_add_secs};
 use std::collections::HashMap;
 use std::time::SystemTime;
@@ -51,29 +51,9 @@ pub fn time_unit_value(digits: &str, current: u32, upper_bound: u32) -> u32 {
     }
 }
 
-/// Round for billing. `increment_minutes == 0` rounds to the nearest whole minute (< 30s -> 0).
-/// Otherwise 15 or 30:
-/// - `Nearest`: any time under half an increment still bills one, so a real stint never pushes zero.
-/// - `Up`: always the next increment.
-/// - `Down`: floor — under one increment becomes 0 (refused at push).
-pub fn round_for_push(t: f64, increment_minutes: u32, direction: RoundDirection) -> f64 {
-    // Whole seconds first, as the clock shows them: 0:15:00.12 must not bill as 0:30.
-    let t = t.max(0.0).trunc();
-    if increment_minutes == 0 {
-        return (t / 60.0).round() * 60.0;
-    }
-    if t <= 0.0 {
-        return 0.0;
-    }
-    let inc = f64::from(increment_minutes * 60);
-    match direction {
-        RoundDirection::Up => (t / inc).ceil() * inc,
-        RoundDirection::Down => (t / inc).floor() * inc,
-        RoundDirection::Nearest => {
-            let r = (t / inc).round() * inc;
-            if r < inc { inc } else { r }
-        }
-    }
+/// Freshbos logs whole minutes. Billing increments are applied there.
+pub fn round_for_push(elapsed: f64) -> f64 {
+    (elapsed.max(0.0) / 60.0).round() * 60.0
 }
 
 /// `started_at` for the Freshbos entry: `(now - duration)` in local wall-clock time if that lands
@@ -290,33 +270,6 @@ mod tests {
 
     #[test]
     fn rounding_matches_mac_boundaries() {
-        assert_eq!(round_for_push(0.0, 15, RoundDirection::Nearest), 0.0);
-        assert_eq!(round_for_push(60.0, 0, RoundDirection::Nearest), 60.0);
-        assert_eq!(round_for_push(60.0, 15, RoundDirection::Nearest), 900.0);
-        assert_eq!(
-            round_for_push(22.0 * 60.0, 15, RoundDirection::Nearest),
-            900.0
-        );
-        assert_eq!(
-            round_for_push(23.0 * 60.0, 15, RoundDirection::Nearest),
-            1800.0
-        );
-        assert_eq!(
-            round_for_push(8.0 * 60.0, 30, RoundDirection::Nearest),
-            1800.0
-        );
-
-        assert_eq!(round_for_push(60.0, 15, RoundDirection::Up), 900.0);
-        assert_eq!(round_for_push(15.0 * 60.0, 15, RoundDirection::Up), 900.0);
-        assert_eq!(round_for_push(16.0 * 60.0, 15, RoundDirection::Up), 1800.0);
-
-        assert_eq!(round_for_push(14.0 * 60.0, 15, RoundDirection::Down), 0.0);
-        assert_eq!(round_for_push(16.0 * 60.0, 15, RoundDirection::Down), 900.0);
-        assert_eq!(
-            round_for_push(44.0 * 60.0, 30, RoundDirection::Down),
-            1800.0
-        );
-
         for (input, expected) in [
             (0, 0),
             (1, 0),
@@ -328,38 +281,7 @@ mod tests {
             (89, 60),
             (90, 120),
         ] {
-            assert_eq!(
-                round_for_push(f64::from(input), 0, RoundDirection::Nearest),
-                f64::from(expected)
-            );
-        }
-
-        // Sub-seconds never cross an increment: the clock shows whole seconds.
-        assert_eq!(round_for_push(900.12, 15, RoundDirection::Up), 900.0);
-        assert_eq!(round_for_push(1800.5, 30, RoundDirection::Up), 1800.0);
-        assert_eq!(round_for_push(900.9, 15, RoundDirection::Nearest), 900.0);
-        assert_eq!(round_for_push(960.4, 15, RoundDirection::Down), 900.0);
-        assert_eq!(round_for_push(0.5, 15, RoundDirection::Nearest), 0.0);
-
-        for increment in [15, 30] {
-            let secs = f64::from(increment * 60);
-            assert_eq!(
-                round_for_push(secs - 1.0, increment, RoundDirection::Down),
-                0.0
-            );
-            assert_eq!(round_for_push(secs, increment, RoundDirection::Up), secs);
-            assert_eq!(
-                round_for_push(secs + 1.0, increment, RoundDirection::Up),
-                secs * 2.0
-            );
-            assert_eq!(
-                round_for_push(secs * 1.5 - 1.0, increment, RoundDirection::Nearest),
-                secs
-            );
-            assert_eq!(
-                round_for_push(secs * 1.5, increment, RoundDirection::Nearest),
-                secs * 2.0
-            );
+            assert_eq!(round_for_push(f64::from(input)), f64::from(expected));
         }
     }
 

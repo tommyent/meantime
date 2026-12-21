@@ -380,33 +380,6 @@ impl PushRecord {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum RoundDirection {
-    #[default]
-    Nearest,
-    Up,
-    Down,
-}
-
-impl RoundDirection {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Nearest => "nearest",
-            Self::Up => "up",
-            Self::Down => "down",
-        }
-    }
-
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "nearest" => Some(Self::Nearest),
-            "up" => Some(Self::Up),
-            "down" => Some(Self::Down),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ColorMode {
     #[default]
     System,
@@ -542,8 +515,6 @@ pub struct PersistedState {
     pub recents: Vec<TimerDraft>,
     pub last_pushed: Option<TimerDraft>,
     pub idle_minutes: u32,
-    pub round_minutes: u32,
-    pub round_direction: RoundDirection,
     pub push_log: Vec<PushRecord>,
     pub current_index: usize,
     pub color_mode: ColorMode,
@@ -560,8 +531,6 @@ impl PersistedState {
                 Json::Array(self.recents.iter().map(TimerDraft::to_json).collect()),
             ),
             ("idleMinutes", self.idle_minutes.into()),
-            ("roundMinutes", self.round_minutes.into()),
-            ("roundDirection", self.round_direction.as_str().into()),
             (
                 "pushLog",
                 Json::Array(self.push_log.iter().map(PushRecord::to_json).collect()),
@@ -591,17 +560,6 @@ impl PersistedState {
             .collect();
         let last_pushed = TimerDraft::from_json(j.get("lastPushed"), now, clock);
         let idle_minutes = j.get("idleMinutes").as_u32().unwrap_or(5).min(60);
-        let raw_round = j.get("roundMinutes").as_u32().unwrap_or(0);
-        let round_minutes = if matches!(raw_round, 0 | 15 | 30) {
-            raw_round
-        } else {
-            0
-        };
-        let round_direction = j
-            .get("roundDirection")
-            .as_str()
-            .and_then(RoundDirection::parse)
-            .unwrap_or_default();
         let push_log = j
             .get("pushLog")
             .items()
@@ -621,8 +579,6 @@ impl PersistedState {
             recents,
             last_pushed,
             idle_minutes,
-            round_minutes,
-            round_direction,
             push_log,
             current_index,
             color_mode,

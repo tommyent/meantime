@@ -13,7 +13,7 @@ Windows 10 or later. x64 or ARM64.
 - **Multiple task timers.** Run one timer per task, each with a client, project, optional service, billable toggle, entry date, and multi-line notes. Switching to another timer pauses the running one.
 - **Notification-area icon.** Click the Meantime pie icon beside the clock for the compact timer panel. Right-click it for **Start timer** / **Pause timer**, live summary lines, **Open Meantime**, and **Quit Meantime**.
 - **Global shortcuts.** Open the timer panel, or start and pause the current timer, from any app with shortcuts you record in Settings (both start blank by default).
-- **Push to Freshbos.** Submit elapsed time as a Freshbos time entry with optional rounding to 15 or 30 minutes (nearest, always up, or always down).
+- **Push to Freshbos.** Log time to the nearest minute. Set billing increments in Freshbos.
 - **Idle warning.** Get a warning when you have been idle with a timer running, and choose whether to keep the time or roll back the idle stretch.
 - **Today's summary.** See what you have pushed today under the title and beside each timer row.
 - **Appearance and startup.** Choose System, Light, or Dark mode, and optionally turn on **Launch at login**.
@@ -48,7 +48,7 @@ Either way, your timers and connection data stay in `%APPDATA%\Meantime` (or the
 - **Open the full window** with the window button at the top of the panel, or **Open Meantime** in the tray menu.
 - **Set the time by hand:** pause the timer, then click the hours, minutes, or seconds digits and type.
 - **Start a new timer** with **Ctrl+N** or the **+** next to **Timers**. It pauses the current one and keeps it in the list. Switch between timers with **Ctrl+]** / **Ctrl+[** or by clicking a row.
-- **Push** with the **Push** button or **Ctrl+Enter**. The line under the clock shows what will be pushed after rounding. Pushing while running resets to zero and keeps timing; pushing while paused resets to zero and stays paused.
+- **Push** with the **Push** button or **Ctrl+Enter**. The line under the clock shows the time Meantime will send. Timers under 30 seconds are too short to push. Pushing while running resets to zero and keeps timing; pushing while paused resets to zero and stays paused.
 - **Pick the entry date** next to **Billable**; it starts as today and prevents future dates.
 
 ## Settings
@@ -56,10 +56,10 @@ Either way, your timers and connection data stay in `%APPDATA%\Meantime` (or the
 Open Settings with the gear icon in the panel or the window.
 
 - **Freshbos:** your Freshbos address and personal access token (see below).
-- **Timer:** idle warning minutes (0 turns it off), rounding on push (none, 15, or 30 minutes; nearest, always up, or always down), global shortcuts for opening the panel and starting or pausing the timer, and **Launch at login**.
+- **Timer:** idle warning minutes (0 turns it off), global shortcuts for opening the panel and starting or pausing the timer, and **Launch at login**.
 - **Appearance:** Mode (**System**, **Light**, or **Dark**).
 
-<p align="center"><img src="../docs/images/windows-settings-light.png" width="420" alt="Meantime Settings on Windows 11 in Light mode"></p>
+<p align="center"><img src="../docs/images/windows-settings-light.png" width="420" alt="Meantime Settings in the Windows app preview in Light mode"></p>
 
 ## Connect Freshbos
 
@@ -82,7 +82,7 @@ Outside that folder, turning on **Launch at login** adds a value named `Meantime
 
 ## Build and test from source
 
-The code is a Rust workspace in this folder: `core` (timer logic, rounding, Freshbos client, DPAPI secrets, storage) and `app` (`meantime.exe`, built on egui).
+The code is a Rust workspace in this folder: `core` (timer logic, Freshbos client, DPAPI secrets, storage) and `app` (`meantime.exe`, built on egui).
 
 On Windows you need Rust 1.95 or later with its MSVC toolchain, and Visual Studio Build Tools with the C++ tools and a Windows SDK.
 
