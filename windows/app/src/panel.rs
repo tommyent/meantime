@@ -1047,123 +1047,137 @@ impl TimerViewState {
                 Stroke::NONE
             };
 
-            let frame_resp = Frame::new()
-                .fill(row_fill)
-                .stroke(row_stroke)
-                .corner_radius(CornerRadius::same(8))
-                .inner_margin(Margin::symmetric(10, 7))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 10.0;
-                        let play_clicked = widgets::row_play_icon(
-                            ui,
-                            palette,
-                            running,
-                            is_current,
-                            &title,
-                            !engine.pushing,
-                        )
-                        .clicked();
+            // The row's sense registers below its widgets (egui's UiBuilder::sense), so the play
+            // icon keeps its clicks; a click elsewhere selects the row, a right-click opens its menu.
+            let row = ui
+                .scope_builder(
+                    egui::UiBuilder::new()
+                        .id_salt(("timer_row", &timer.id))
+                        .sense(Sense::click()),
+                    |ui| {
+                        Frame::new()
+                            .fill(row_fill)
+                            .stroke(row_stroke)
+                            .corner_radius(CornerRadius::same(8))
+                            .inner_margin(Margin::symmetric(10, 7))
+                            .show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 10.0;
+                                    let play_clicked = widgets::row_play_icon(
+                                        ui,
+                                        palette,
+                                        running,
+                                        is_current,
+                                        &title,
+                                        !engine.pushing,
+                                    )
+                                    .clicked();
 
-                        // Middle text + click area to select timer
-                        let right_text = if banked >= 1.0 {
-                            Some((format_hms(banked), false))
-                        } else if pushed >= 1.0 {
-                            Some((format_hm(pushed), true))
-                        } else {
-                            None
-                        };
-                        let right_w = if right_text.is_some() { 68.0 } else { 0.0 };
-                        let text_w = (ui.available_width() - right_w - 8.0).max(80.0);
+                                    // Middle text + click area to select timer
+                                    let right_text = if banked >= 1.0 {
+                                        Some((format_hms(banked), false))
+                                    } else if pushed >= 1.0 {
+                                        Some((format_hm(pushed), true))
+                                    } else {
+                                        None
+                                    };
+                                    let right_w = if right_text.is_some() { 68.0 } else { 0.0 };
+                                    let text_w = (ui.available_width() - right_w - 8.0).max(80.0);
 
-                        let text_resp = ui
-                            .allocate_ui_with_layout(
-                                vec2(text_w, 34.0),
-                                Layout::top_down(Align::LEFT),
-                                |ui| {
-                                    ui.spacing_mut().item_spacing.y = 1.0;
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(&title)
-                                                .size(13.5)
-                                                .strong()
-                                                .color(palette.primary),
-                                        )
-                                        .truncate()
-                                        .selectable(false),
+                                    ui.allocate_ui_with_layout(
+                                        vec2(text_w, 34.0),
+                                        Layout::top_down(Align::LEFT),
+                                        |ui| {
+                                            ui.spacing_mut().item_spacing.y = 1.0;
+                                            ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(&title)
+                                                        .size(13.5)
+                                                        .strong()
+                                                        .color(palette.primary),
+                                                )
+                                                .truncate()
+                                                .selectable(false),
+                                            );
+                                            ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(&subtitle)
+                                                        .size(12.0)
+                                                        .color(palette.secondary),
+                                                )
+                                                .truncate()
+                                                .selectable(false),
+                                            );
+                                        },
                                     );
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(&subtitle)
-                                                .size(12.0)
-                                                .color(palette.secondary),
-                                        )
-                                        .truncate()
-                                        .selectable(false),
-                                    );
-                                },
-                            )
-                            .response
-                            .interact(Sense::click());
 
-                        if let Some((text, is_pushed)) = right_text {
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                ui.spacing_mut().item_spacing.x = 4.0;
-                                let color = if running {
-                                    palette.running
-                                } else {
-                                    palette.secondary
-                                };
-                                let lbl = ui
-                                    .label(RichText::new(text).size(13.0).monospace().color(color));
-                                if is_pushed {
-                                    lbl.on_hover_text("Pushed today");
-                                    let (check_rect, check_resp) =
-                                        ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                                    let p = ui.painter();
-                                    let c = check_rect.center();
-                                    let s = Stroke::new(1.6, palette.secondary);
-                                    p.line_segment(
-                                        [
-                                            egui::pos2(c.x - 4.0, c.y + 0.3),
-                                            egui::pos2(c.x - 1.2, c.y + 3.2),
-                                        ],
-                                        s,
-                                    );
-                                    p.line_segment(
-                                        [
-                                            egui::pos2(c.x - 1.2, c.y + 3.2),
-                                            egui::pos2(c.x + 4.2, c.y - 3.0),
-                                        ],
-                                        s,
-                                    );
-                                    check_resp.on_hover_text("Pushed today");
-                                }
+                                    if let Some((text, is_pushed)) = right_text {
+                                        ui.with_layout(
+                                            Layout::right_to_left(Align::Center),
+                                            |ui| {
+                                                ui.spacing_mut().item_spacing.x = 4.0;
+                                                let color = if running {
+                                                    palette.running
+                                                } else {
+                                                    palette.secondary
+                                                };
+                                                let lbl = ui.label(
+                                                    RichText::new(text)
+                                                        .size(13.0)
+                                                        .monospace()
+                                                        .color(color),
+                                                );
+                                                if is_pushed {
+                                                    lbl.on_hover_text("Pushed today");
+                                                    let (check_rect, check_resp) = ui
+                                                        .allocate_exact_size(
+                                                            vec2(12.0, 12.0),
+                                                            Sense::hover(),
+                                                        );
+                                                    let p = ui.painter();
+                                                    let c = check_rect.center();
+                                                    let s = Stroke::new(1.6, palette.secondary);
+                                                    p.line_segment(
+                                                        [
+                                                            egui::pos2(c.x - 4.0, c.y + 0.3),
+                                                            egui::pos2(c.x - 1.2, c.y + 3.2),
+                                                        ],
+                                                        s,
+                                                    );
+                                                    p.line_segment(
+                                                        [
+                                                            egui::pos2(c.x - 1.2, c.y + 3.2),
+                                                            egui::pos2(c.x + 4.2, c.y - 3.0),
+                                                        ],
+                                                        s,
+                                                    );
+                                                    check_resp.on_hover_text("Pushed today");
+                                                }
+                                            },
+                                        );
+                                    }
+
+                                    if play_clicked {
+                                        if is_current {
+                                            engine.toggle(now, clock);
+                                            self.sync_clock_drafts(engine, true);
+                                        } else {
+                                            engine.switch_to(&timer.id, true, now, clock);
+                                            self.reset_for_timer(engine);
+                                        }
+                                    }
+                                });
                             });
-                        }
+                    },
+                )
+                .response;
 
-                        if play_clicked {
-                            if is_current {
-                                engine.toggle(now, clock);
-                                self.sync_clock_drafts(engine, true);
-                            } else {
-                                engine.switch_to(&timer.id, true, now, clock);
-                                self.reset_for_timer(engine);
-                            }
-                        } else if text_resp.clicked() && !is_current && !engine.pushing {
-                            engine.switch_to(&timer.id, false, now, clock);
-                            self.reset_for_timer(engine);
-                        }
-                    });
-                });
-
-            let row_interact = ui.interact(
-                frame_resp.response.rect,
-                ui.make_persistent_id(("timer_row_ctx", &timer.id)),
-                Sense::click(),
-            );
-            row_interact.context_menu(|ui| {
+            if row.clicked() && !is_current && !engine.pushing {
+                engine.switch_to(&timer.id, false, now, clock);
+                self.reset_for_timer(engine);
+            }
+            row.context_menu(|ui| {
                 let toggle_text = if running { "Pause" } else { "Start" };
                 if ui.button(toggle_text).clicked() {
                     if is_current {
@@ -1470,9 +1484,13 @@ mod tests {
 
     /// Move, press, release, then one quiet frame.
     fn click_events(pos: Pos2) -> [Vec<Event>; 4] {
+        button_events(pos, PointerButton::Primary)
+    }
+
+    fn button_events(pos: Pos2, button: PointerButton) -> [Vec<Event>; 4] {
         let button = |pressed| Event::PointerButton {
             pos,
-            button: PointerButton::Primary,
+            button,
             pressed,
             modifiers: Modifiers::NONE,
         };
@@ -1541,6 +1559,12 @@ mod tests {
             }
         }
 
+        fn right_click(&mut self, pos: Pos2) {
+            for events in button_events(pos, PointerButton::Secondary) {
+                self.frame(events);
+            }
+        }
+
         fn open(&mut self, dialog: ConfirmDialog) {
             self.state.dialog = Some(dialog);
             self.frames(3);
@@ -1597,6 +1621,38 @@ mod tests {
             "a Push confirmed for one timer must not push the timer another view switched to"
         );
         assert!(h.state.dialog.is_none(), "the stale confirmation closes");
+    }
+
+    #[test]
+    fn a_timer_row_passes_clicks_to_its_play_icon_its_text_and_its_menu() {
+        let mut h = Harness::new();
+        h.engine.live_mut().note = "Design review".into();
+        let first = h.engine.current_id.clone();
+        h.engine.new_timer(h.now, &CLOCK);
+        h.frames(2);
+        // The row's right-click area once sat above its widgets and took their clicks.
+        h.click(center_of(&h.nodes, "Start New timer"));
+        assert!(
+            h.engine.live().is_running(),
+            "the row's play icon starts it"
+        );
+
+        h.click(center_of(&h.nodes, "Design review"));
+        assert_eq!(
+            h.engine.current_id, first,
+            "a click on a row's text switches to it"
+        );
+        assert!(
+            !h.engine.live().is_running(),
+            "switching by row click doesn't start it"
+        );
+
+        // Switching away removed the blank timer, so the row moved up.
+        h.right_click(center_of(&h.nodes, "Design review"));
+        assert!(
+            h.nodes.iter().any(|n| n.label() == Some("Delete Timer")),
+            "a right-click on the row opens its menu"
+        );
     }
 
     #[test]
