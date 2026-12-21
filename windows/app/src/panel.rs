@@ -31,7 +31,7 @@ pub enum ViewAction {
 
 #[derive(Clone, Debug)]
 enum ConfirmDialog {
-    Delete(TimerDraft),
+    Delete(String),
     TinyPush(String, u64),
     UncertainPush(String, u64),
 }
@@ -96,11 +96,15 @@ impl TimerViewState {
         let mut actions = Vec::new();
         self.sync_query_from_engine(engine);
         self.sync_clock_drafts(engine, false);
-        // The other view can switch timers or start and finish a push between frames.
-        if let Some(ConfirmDialog::TinyPush(id, count) | ConfirmDialog::UncertainPush(id, count)) =
-            &self.dialog
-            && (*id != engine.current_id || *count != engine.pushes_started)
-        {
+        // The other view can delete or switch timers or start and finish a push between frames.
+        let stale = match &self.dialog {
+            Some(ConfirmDialog::Delete(id)) => !engine.timers.iter().any(|t| t.id == *id),
+            Some(ConfirmDialog::TinyPush(id, count) | ConfirmDialog::UncertainPush(id, count)) => {
+                *id != engine.current_id || *count != engine.pushes_started
+            }
+            None => false,
+        };
+        if stale {
             self.dialog = None;
         }
 
@@ -1207,7 +1211,7 @@ impl TimerViewState {
         clock: &dyn LocalClock,
     ) {
         if draft.elapsed(engine.now) >= 1.0 {
-            self.dialog = Some(ConfirmDialog::Delete(draft));
+            self.dialog = Some(ConfirmDialog::Delete(draft.id));
         } else {
             engine.remove_timer(&draft.id, now, clock);
             self.reset_for_timer(engine);
@@ -1268,8 +1272,11 @@ impl TimerViewState {
             .show(ui.ctx(), |ui| {
                 ui.set_width(360.0);
                 match dialog {
-                    ConfirmDialog::Delete(draft) => {
-                        let name = engine.label_for(&draft);
+                    ConfirmDialog::Delete(id) => {
+                        let Some(draft) = engine.timers.iter().find(|t| t.id == id) else {
+                            return;
+                        };
+                        let name = engine.label_for(draft);
                         let time = format_hms(draft.elapsed(engine.now));
                         let tail = if draft.push_uncertain == Some(true) {
                             "may already have been saved to Freshbos. This only deletes the local timer."
@@ -1288,7 +1295,7 @@ impl TimerViewState {
                                 )
                                 .clicked()
                             {
-                                engine.remove_timer(&draft.id, now, clock);
+                                engine.remove_timer(&id, now, clock);
                                 self.reset_for_timer(engine);
                                 self.dialog = None;
                             }
@@ -1577,6 +1584,15 @@ mod tests {
             self.frames(3);
         }
 
+        fn open_delete(&mut self) {
+            self.engine = StubScenario::Typical.build_engine(self.now, &CLOCK);
+            let draft = self.engine.live().clone();
+            self.state
+                .request_delete(&mut self.engine, draft, self.now, &CLOCK);
+            self.frames(3);
+            center_of(&self.nodes, "1:12:54 hasn't been pushed to Freshbos.");
+        }
+
         fn pushes(&self) -> usize {
             self.actions
                 .iter()
@@ -1649,6 +1665,55 @@ mod tests {
         h.click(at);
         assert_eq!(h.pushes(), 0, "the stale confirmation must not push again");
         assert!(h.state.dialog.is_none(), "the stale confirmation closes");
+    }
+
+    #[test]
+    fn a_delete_confirmation_shows_only_time_since_the_other_view_pushed() {
+        let mut h = Harness::new();
+        h.open_delete();
+        let sub = h.engine.begin_push(h.now, false).unwrap();
+        h.now += Duration::from_secs(40);
+        let id = sub.timer_id.clone();
+        h.engine.finish_push_ok(sub, 402, 4500.0, h.now, &CLOCK);
+        h.engine.switch_to_next(h.now, &CLOCK);
+        let current = h.engine.current_id.clone();
+        assert_ne!(current, id);
+        h.frames(2);
+        center_of(&h.nodes, "0:00:40 hasn't been pushed to Freshbos.");
+        h.click(center_of(&h.nodes, "Delete timer"));
+        assert!(!h.engine.timers.iter().any(|t| t.id == id));
+        assert_eq!(h.engine.current_id, current);
+    }
+
+    #[test]
+    fn a_delete_confirmation_warns_when_the_other_views_push_is_uncertain() {
+        let mut h = Harness::new();
+        h.open_delete();
+        let sub = h.engine.begin_push(h.now, false).unwrap();
+        h.engine.finish_push_err(
+            sub,
+            meantime_core::FbError::SubmissionUncertain("timeout".into()),
+        );
+        h.frames(2);
+        center_of(
+            &h.nodes,
+            "1:12:54 may already have been saved to Freshbos. This only deletes the local timer.",
+        );
+    }
+
+    #[test]
+    fn a_delete_confirmation_closes_when_the_other_view_removes_its_timer() {
+        let mut h = Harness::new();
+        h.open_delete();
+        assert!(h.ctx.memory(|m| m.top_modal_layer()).is_some());
+        let id = h.engine.current_id.clone();
+        h.engine.remove_timer(&id, h.now, &CLOCK);
+        h.frames(1);
+        assert!(h.state.dialog.is_none());
+        assert!(
+            h.ctx.memory(|m| m.top_modal_layer()).is_none(),
+            "the frame that closes it must not draw an empty dialog"
+        );
     }
 
     #[test]
