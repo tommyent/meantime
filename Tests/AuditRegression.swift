@@ -392,6 +392,14 @@ func checkUncertainPushNotice() async throws {
     print("PASS: MainView hides the amber notice during a push and after success, and shows it after an uncertain response")
 }
 
+final class RegressionWindow: NSWindow {
+    var presented = false
+    var testVisible = true
+    var testSheet: NSWindow?
+    override var isVisible: Bool { testVisible }
+    override var attachedSheet: NSWindow? { testSheet }
+}
+
 /// ⌘↩ is the one key that pushes; Return, Shift-Return and Enter without ⌘ never do.
 @MainActor
 func checkPushShortcut() async throws {
@@ -471,7 +479,40 @@ func checkPushShortcut() async throws {
     while model.pushing || RegressionNetwork.paths.isEmpty { try await Task.sleep(nanoseconds: 50_000_000) }
     precondition(RegressionNetwork.paths.filter { $0 == "/api/resources/timeEntries" }.count == 1 && model.pushError == nil,
                  "⌘↩ pushes exactly once from the panel")
+    print("PASS: panel MainView renders offscreen at 480×560 and ⌘↩ pushes once; plain Return never pushes")
+
+    let delegate = AppDelegate()
+    let full = RegressionWindow()
+    delegate.window = full
+    delegate.showPanel()
+    precondition(!full.presented, "a window without a sheet must allow the panel")
+    full.testSheet = NSWindow()
+    full.testVisible = false
+    delegate.showPanel()
+    precondition(!full.presented, "a hidden window must allow the panel")
+    full.testVisible = true
+    delegate.showPanel()
+    print("\(full.presented ? "PASS" : "FAIL"): opening the panel with a sheet in the visible window presents that window")
+
+    RegressionNetwork.configure()
+    for uncertain in [false, true] {
+        var timer = panelPushable
+        timer.accumulated = 40
+        timer.pushUncertain = uncertain
+        model.timers = [timer]
+        model.currentId = timer.id
+        model.syncEditFromLive()
+        panelHost.layoutSubtreeIfNeeded()
+        precondition(panelWindow.performKeyEquivalent(with: panelKey("\r", 36, .command)))
+        try await Task.sleep(nanoseconds: 400_000_000)
+        precondition(panelWindow.attachedSheet != nil && RegressionNetwork.paths.isEmpty, "the push must ask first")
+        model.newTimer()
+        try await Task.sleep(nanoseconds: 400_000_000)
+        let dismissed = panelWindow.attachedSheet == nil && RegressionNetwork.paths.isEmpty && !model.pushing
+        print("\(dismissed ? "PASS" : "FAIL"): switching timers dismisses the \(uncertain ? "uncertain" : "short") push confirmation without submitting")
+        precondition(dismissed)
+    }
+    precondition(full.presented, "a visible window with a sheet must be presented instead of the panel")
     panelWindow.contentView = nil
     panelWindow.close()
-    print("PASS: panel MainView renders offscreen at 480×560 and ⌘↩ pushes once; plain Return never pushes")
 }
