@@ -114,7 +114,7 @@
       align-items: center;
       justify-content: space-between;
       min-height: 68px;
-      gap: 24px;
+      gap: 16px;
     }
 
     .brand {
@@ -183,12 +183,6 @@
 
     .btn--primary:active {
       transform: translateY(0);
-    }
-
-    .btn--nav {
-      min-height: 36px;
-      padding: 0 16px;
-      font-size: 13.5px;
     }
 
     .btn--ghost {
@@ -655,7 +649,7 @@
         width: calc(100% - 32px);
       }
 
-      .nav-links {
+      .nav-links a[href^="#"] {
         display: none;
       }
 
@@ -726,7 +720,6 @@
         <a href="#freshbos">Freshbos</a>
         <a href="https://github.com/tommyent/meantime/releases">Releases</a>
       </nav>
-      <a class="btn btn--primary btn--nav" href="#download">Download</a>
     </div>
   </header>
 
@@ -739,7 +732,7 @@
           <div class="hero-actions">
             <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases/latest">Download for Mac</a>
             <!-- Update this tag with the next Windows release. -->
-            <a class="btn btn--ghost" href="https://github.com/tommyent/meantime/releases/tag/windows-v0.1.1">Download for Windows</a>
+            <a class="btn btn--ghost" href="https://github.com/tommyent/meantime/releases/tag/windows-v0.1.2">Download for Windows</a>
           </div>
           <p class="hero-meta">macOS beta (macOS 26+, Apple silicon) · Windows unsigned beta (Windows 10+, x64 &amp; ARM64)</p>
         </div>
@@ -771,7 +764,7 @@
             </li>
             <li class="feature-item">
               <h3>Push to Freshbos</h3>
-              <p>Log time to the nearest minute. Set billing increments in Freshbos.</p>
+              <p>Log time to the nearest minute. Set billing increments in Freshbos. Switching timers or starting a push closes any earlier push confirmation.</p>
             </li>
             <li class="feature-item">
               <h3>Idle warning with idle time removed</h3>
@@ -855,7 +848,7 @@
         <div class="win-notes">
           <div class="win-note">
             <h3>One per-user Setup or zip</h3>
-            <p>A single installer covers both x64 and ARM64 without asking for an administrator, or unzip a portable build from <!-- Update this tag with the next Windows release. --><a class="inline-link" href="https://github.com/tommyent/meantime/releases/tag/windows-v0.1.1">Releases</a>.</p>
+            <p>A single installer covers both x64 and ARM64 without asking for an administrator, or unzip a portable build from <!-- Update this tag with the next Windows release. --><a class="inline-link" href="https://github.com/tommyent/meantime/releases/tag/windows-v0.1.2">Releases</a>.</p>
           </div>
           <div class="win-note">
             <h3>Protected token storage</h3>
@@ -910,7 +903,7 @@
           <div class="close-buttons">
             <a class="btn btn--primary" href="https://github.com/tommyent/meantime/releases/latest">Download for Mac</a>
             <!-- Update this tag with the next Windows release. -->
-            <a class="btn btn--ghost" href="https://github.com/tommyent/meantime/releases/tag/windows-v0.1.1">Download for Windows</a>
+            <a class="btn btn--ghost" href="https://github.com/tommyent/meantime/releases/tag/windows-v0.1.2">Download for Windows</a>
           </div>
           <span class="close-req">macOS 26+ (Apple silicon) · Windows 10+ (x64 &amp; ARM64)</span>
         </div>

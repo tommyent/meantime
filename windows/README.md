@@ -20,7 +20,7 @@ Windows 10 or later. x64 or ARM64.
 
 ## Run it
 
-1. On the [Releases page](https://github.com/tommyent/meantime/releases/tag/windows-v0.1.1), download the Setup file. Its name ends in `-Setup.exe`, and it is the same file for x64 and ARM64.<!-- Update this tag with the next Windows release. -->
+1. On the [Releases page](https://github.com/tommyent/meantime/releases/tag/windows-v0.1.2), download the Setup file. Its name ends in `-Setup.exe`, and it is the same file for x64 and ARM64.<!-- Update this tag with the next Windows release. -->
 2. Open it and choose **Install**. When it is done, open Meantime from the Start menu.
 3. Closing the Meantime window keeps Meantime running in the notification area (click the **^** beside the clock if Windows hides it).
 
@@ -49,7 +49,13 @@ Either way, your timers and connection data stay in `%APPDATA%\Meantime` (or the
 - **Set the time by hand:** pause the timer, then click the hours, minutes, or seconds digits and type.
 - **Start a new timer** with **Ctrl+N** or the **+** next to **Timers**. It pauses the current one and keeps it in the list. Switch between timers with **Ctrl+]** / **Ctrl+[** or by clicking a row.
 - **Push** with the **Push** button or **Ctrl+Enter**. The line under the clock shows the time Meantime will send. Timers under 30 seconds are too short to push. Pushing while running resets to zero and keeps timing; pushing while paused resets to zero and stays paused.
+- **Check before retrying** if Freshbos may already have saved an entry. A push confirmation closes when you switch timers or submit the same timer from another view.
+- **Delete a timer** to remove it locally. The question updates if you push from the other view and closes if the timer is gone. Deleting a timer leaves saved Freshbos entries intact.
 - **Pick the entry date** next to **Billable**; it starts as today and prevents future dates.
+
+## Billing after an upgrade
+
+Meantime ignores its old 15- and 30-minute rounding settings. In Freshbos, open **Settings → Time Tracking → Time Rounding** and choose an interval under **Round billable time**. This applies to uninvoiced billable time, including entries made outside Meantime. For example, a 16-minute entry on an hourly project stays at 16 minutes in the log and bills as 30 with a 15-minute interval.
 
 ## Settings
 
@@ -59,7 +65,7 @@ Open Settings with the gear icon in the panel or the window.
 - **Timer:** idle warning minutes (0 turns it off), global shortcuts for opening the panel and starting or pausing the timer, and **Launch at login**.
 - **Appearance:** Mode (**System**, **Light**, or **Dark**).
 
-<p align="center"><img src="../docs/images/windows-settings-light.png" width="420" alt="Meantime Settings in the Windows app preview in Light mode"></p>
+<p align="center"><img src="../docs/images/windows-settings-light.png" width="420" alt="Meantime Settings on Windows 11 in Light mode"></p>
 
 ## Connect Freshbos
 

@@ -3,15 +3,15 @@
     <channel>
         <title>Meantime</title>
         <item>
-            <title>0.5.1</title>
-            <pubDate>Sun, 20 Dec 2026 18:35:34 -0500</pubDate>
+            <title>0.5.2</title>
+            <pubDate>Mon, 21 Dec 2026 13:18:41 -0500</pubDate>
             <link>https://tommyent.github.io/meantime/</link>
-            <sparkle:version>2</sparkle:version>
-            <sparkle:shortVersionString>0.5.1</sparkle:shortVersionString>
+            <sparkle:version>3</sparkle:version>
+            <sparkle:shortVersionString>0.5.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <sparkle:releaseNotesLink>https://tommyent.github.io/meantime/notes/Meantime-0.5.1.md</sparkle:releaseNotesLink>
-            <enclosure url="https://github.com/tommyent/meantime/releases/download/v0.5.1/Meantime-0.5.1.dmg" length="5241816" type="application/octet-stream" sparkle:edSignature="+UyBkMesIyW58slOh57ZKtOrBqN6hSNbhbWlk175ixmMZJmNdVpB0v9sPrng+pn4MrpFUUu4eBR3iJk8JCtfCQ=="/>
+            <sparkle:releaseNotesLink>https://tommyent.github.io/meantime/notes/Meantime-0.5.2.md</sparkle:releaseNotesLink>
+            <enclosure url="https://github.com/tommyent/meantime/releases/download/v0.5.2/Meantime-0.5.2.dmg" length="5233167" type="application/octet-stream" sparkle:edSignature="PX1fdeCibM6iJIwDTp941rUhMuPCfofUkHAtkEbYO4i3elCyh2jhccpoy5W5TCgtkRYCJVaooKTxYMG0D1hjAw=="/>
         </item>
     </channel>
 </rss>
