@@ -436,6 +436,22 @@ func checkPushShortcut() async throws {
     while model.pushing || RegressionNetwork.paths.isEmpty { try await Task.sleep(nanoseconds: 50_000_000) }
     precondition(RegressionNetwork.paths.filter { $0 == "/api/resources/timeEntries" }.count == 1 && model.pushError == nil,
                  "⌘↩ pushes exactly once")
+
+    for uncertain in [false, true] {
+        RegressionNetwork.configure(duration: uncertain ? 900 : 60, delay: 0.2)
+        model.live.accumulated = uncertain ? 900 : 40
+        model.live.pushUncertain = uncertain
+        model.syncEditFromLive()
+        host.layoutSubtreeIfNeeded()
+        precondition(window.performKeyEquivalent(with: key("\r", 36, .command)))
+        try await Task.sleep(nanoseconds: 400_000_000)
+        precondition(window.attachedSheet != nil && RegressionNetwork.paths.isEmpty, "the window must ask first")
+        await model.push(confirmedUncertain: uncertain)
+        try await Task.sleep(nanoseconds: 400_000_000)
+        precondition(RegressionNetwork.paths == ["/api/resources/timeEntries"] && model.pushError == nil)
+        precondition(window.attachedSheet == nil, "a push from another view must close the window's question")
+        print("PASS: pushing the same timer dismisses the \(uncertain ? "uncertain" : "short") push confirmation")
+    }
     window.contentView = nil
     window.close()
     print("PASS: ⌘↩ pushes once from the window; Return, Shift-Return and Enter without ⌘ never push")

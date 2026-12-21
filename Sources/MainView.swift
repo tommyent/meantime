@@ -117,6 +117,11 @@ struct MainView: View {
             confirmUncertainPush = false
             syncQueryFromLive()
         }
+        // A push in the other view makes any open question about that time stale.
+        .onChange(of: model.pushing) { _, _ in
+            confirmTinyPush = false
+            confirmUncertainPush = false
+        }
         .onChange(of: model.catalog.pulledAt) { _, _ in syncQueryFromLive() }
         .onChange(of: model.editHours) { _, _ in model.commitEdit() }
         .onChange(of: model.editMinutes) { _, _ in model.commitEdit() }
