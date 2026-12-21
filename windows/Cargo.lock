@@ -1599,7 +1599,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "meantime-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "accesskit_windows",
  "eframe",
@@ -1610,7 +1610,7 @@ dependencies = [
 
 [[package]]
 name = "meantime-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ureq",
 ]
