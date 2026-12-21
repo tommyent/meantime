@@ -1118,8 +1118,14 @@ impl TimerViewState {
                                         } else {
                                             palette.secondary
                                         };
-                                        let lbl = ui.label(
-                                            RichText::new(text).size(13.0).monospace().color(color),
+                                        let lbl = ui.add(
+                                            egui::Label::new(
+                                                RichText::new(text)
+                                                    .size(13.0)
+                                                    .monospace()
+                                                    .color(color),
+                                            )
+                                            .selectable(false),
                                         );
                                         if is_pushed {
                                             lbl.on_hover_text("Pushed today");
@@ -1657,6 +1663,35 @@ mod tests {
             "right-clicking the play icon opens the row menu"
         );
         assert!(!h.engine.live().is_running());
+    }
+
+    #[test]
+    fn the_elapsed_time_label_clicks_through_to_its_row() {
+        let mut h = Harness::new();
+        h.engine.live_mut().accumulated = 120.0;
+        let first = h.engine.current_id.clone();
+        h.engine.new_timer(h.now, &CLOCK);
+        h.frames(2);
+
+        h.engine.pushing = true;
+        h.frames(2);
+        h.click(center_of(&h.nodes, "0:02:00"));
+        assert_ne!(h.engine.current_id, first, "a push blocks row selection");
+        h.engine.pushing = false;
+        h.frames(2);
+
+        h.click(center_of(&h.nodes, "0:02:00"));
+        assert_eq!(
+            h.engine.current_id, first,
+            "clicking the time selects its timer"
+        );
+        assert!(!h.engine.live().is_running());
+
+        h.right_click(center_of(&h.nodes, "0:02:00"));
+        assert!(
+            h.nodes.iter().any(|n| n.label() == Some("Delete Timer")),
+            "right-clicking the time opens the row menu"
+        );
     }
 
     #[test]
